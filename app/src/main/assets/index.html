@@ -1,0 +1,3941 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0A2240" />
+  <title>BEST Battery Monitor v6.3 — Multi-Rig Edition</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <style>
+    :root {
+      --abyss: #061326; --navy: #0A2240; --bulkhead: #123059; --border: #23497D;
+      --gold: #F4C430; --brass: #C5B358; --white: #F1F5F9; --slate: #94A3B8;
+      --green: #10B981; --amber: #F59E0B; --red: #EF4444; --cyan: #38BDF8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    html, body {
+      overscroll-behavior-y: none;
+      background: var(--abyss);
+      color: var(--white);
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+    body { padding-bottom: 98px; min-height: 100vh; }
+    button, .chip, .seg-btn, .duty-pill, .scan-item { touch-action: manipulation; user-select: none; }
+
+    header {
+      background: linear-gradient(90deg, var(--abyss), var(--navy), var(--bulkhead));
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+    .top-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .shield { width: 36px; height: 36px; flex-shrink: 0; border-radius: 8px; background: var(--gold); color: var(--abyss); font-weight: 900; display: grid; place-items: center; font-size: 18px; }
+    .title { color: var(--gold); font-weight: 900; font-size: 14px; letter-spacing: 0.7px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .ver-pill { font-size: 9.5px; background: rgba(244,196,48,0.18); border: 1px solid rgba(244,196,48,0.55); color: var(--gold); padding: 1px 6px; border-radius: 4px; font-weight: 800; }
+    .subtitle { font-size: 12px; color: var(--white); display: flex; align-items: center; gap: 6px; margin-top: 2px; flex-wrap: wrap; }
+
+    .btn { background: var(--gold); color: var(--abyss); border: none; border-radius: 8px; padding: 8px 13px; font-weight: 900; font-size: 12px; cursor: pointer; white-space: nowrap; }
+    .btn:active { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-outline { background: transparent; color: var(--gold); border: 1px solid var(--gold); border-radius: 8px; padding: 6px 10px; font-weight: 700; font-size: 11px; cursor: pointer; white-space: nowrap; }
+    .btn-amber { background: rgba(245,158,11,0.16); color: var(--amber); border: 1px solid var(--amber); border-radius: 8px; padding: 6px 9px; font-weight: 800; font-size: 11px; cursor: pointer; white-space: nowrap; }
+    .btn-danger { background: rgba(239,68,68,0.16); color: var(--red); border: 1px solid var(--red); border-radius: 8px; padding: 6px 10px; font-weight: 800; font-size: 11px; cursor: pointer; white-space: nowrap; }
+    .btn-subtle { background: rgba(35,73,125,0.35); color: var(--slate); border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; font-weight: 700; font-size: 11px; cursor: pointer; }
+
+    .rig-bar { display: flex; gap: 8px; overflow-x: auto; padding-top: 10px; scrollbar-width: none; touch-action: pan-x; }
+    .rig-bar::-webkit-scrollbar { display: none; }
+    .chip { padding: 6px 13px; border-radius: 999px; font-size: 11.5px; font-weight: 700; white-space: nowrap; border: 1px solid var(--border); background: rgba(6,19,38,0.75); color: var(--white); cursor: pointer; }
+    .chip.active { background: var(--gold); color: var(--abyss); border-color: var(--gold); }
+
+    /* Pull-Down-to-Sync Visual Drawer */
+    .ptr-wrap {
+      height: 0; overflow: hidden;
+      background: linear-gradient(180deg, #040d1a, var(--navy));
+      border-bottom: 0px solid var(--gold);
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      font-size: 12px; font-weight: 800; color: var(--gold);
+      transition: height 0.18s ease, border-bottom-width 0.18s ease, background 0.15s ease;
+    }
+    .ptr-wrap.pulling { transition: none; }
+    .ptr-wrap.armed { background: linear-gradient(180deg, rgba(16,185,129,0.22), var(--navy)); color: var(--green); border-bottom-color: var(--green); }
+    .ptr-wrap.refreshing { height: 48px !important; border-bottom-width: 1.5px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spin { display: inline-block; animation: spin 0.8s linear infinite; }
+
+    main { padding: 14px; max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+    .hero { background: linear-gradient(180deg, var(--bulkhead), var(--navy)); border: 1.5px solid rgba(244,196,48,0.65); border-radius: 14px; padding: 15px; }
+    .card { background: var(--navy); border: 1px solid var(--border); border-radius: 12px; padding: 13px; }
+    .card.linked { border-color: rgba(244,196,48,0.65); }
+    .card.remembered { border-color: rgba(245,158,11,0.55); }
+    .card.connecting { border-color: var(--cyan); }
+    .row-between { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .soc-big { font-size: 32px; font-weight: 900; line-height: 1.05; margin-top: 3px; }
+    .soc-sub { font-size: 11px; color: var(--slate); margin-top: 3px; line-height: 1.35; }
+    .progress { height: 10px; background: var(--abyss); border-radius: 99px; overflow: hidden; margin: 11px 0; border: 1px solid rgba(35,73,125,0.6); position: relative; }
+    .progress-bar { height: 100%; background: linear-gradient(90deg, var(--brass), var(--gold)); transition: width 0.3s; }
+    .reserve-tick { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--red); z-index: 2; }
+
+    .time-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin: 11px 0; }
+    .time-box { background: rgba(6,19,38,0.72); border: 1px solid var(--border); border-radius: 10px; padding: 9px 10px; }
+    .time-box.active-chg { border-color: rgba(16,185,129,0.75); background: rgba(16,185,129,0.1); }
+    .time-box.active-dis { border-color: rgba(245,158,11,0.8); background: rgba(245,158,11,0.1); }
+    .time-lbl { font-size: 10px; font-weight: 800; letter-spacing: 0.5px; color: var(--slate); display: flex; justify-content: space-between; align-items: center; }
+    .time-val { font-size: 19px; font-weight: 900; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; margin-top: 3px; letter-spacing: 0.5px; }
+    .time-note { font-size: 10px; color: var(--slate); margin-top: 2px; line-height: 1.35; }
+
+    .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; text-align: center; padding-top: 4px; }
+    .metrics-5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; text-align: center; margin-top: 10px; }
+    .m-lbl { font-size: 10px; color: var(--slate); font-weight: 600; }
+    .m-val { font-size: 14px; font-weight: 800; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; margin-top: 2px; }
+
+    .bat-meta-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(35,73,125,0.5); font-size: 11px; color: var(--slate); }
+    .mos-pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; border-radius: 5px; background: var(--abyss); border: 1px solid var(--border); font-size: 10px; font-weight: 700; }
+    .mos-on { color: var(--green); }
+    .mos-off { color: var(--red); }
+
+    .cells-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }
+    .cell-box { background: var(--abyss); border: 1px solid var(--border); border-radius: 8px; padding: 8px; text-align: center; font-family: ui-monospace, monospace; }
+
+    .alert-banner { border-radius: 10px; padding: 10px 12px; font-size: 12px; display: flex; flex-direction: column; gap: 3px; }
+    .alert-ok { background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.6); }
+    .alert-warn { background: rgba(245,158,11,0.13); border: 1px solid rgba(245,158,11,0.7); }
+    .alert-crit { background: rgba(239,68,68,0.14); border: 1px solid rgba(239,68,68,0.75); }
+
+    .seg-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 6px 0 12px; }
+    .seg-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin: 6px 0 12px; }
+    .seg-grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; margin: 6px 0 12px; }
+    .seg-btn {
+      background: var(--abyss); border: 1.5px solid var(--border); color: var(--white);
+      border-radius: 10px; padding: 9px 6px; text-align: center; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; gap: 2px;
+    }
+    .seg-btn strong { font-size: 12.5px; font-weight: 900; }
+    .seg-btn span { font-size: 10px; color: var(--slate); }
+    .seg-btn.sel { background: rgba(244,196,48,0.16); border-color: var(--gold); color: var(--gold); }
+    .seg-btn.sel span { color: var(--white); }
+
+    .load-row { background: rgba(6,19,38,0.65); border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-bottom: 8px; }
+    .load-row.off { opacity: 0.5; }
+    .duty-pills { display: flex; gap: 5px; margin-top: 6px; flex-wrap: wrap; }
+    .duty-pill { font-size: 10px; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--navy); color: var(--slate); cursor: pointer; font-weight: 700; }
+    .duty-pill.sel { border-color: var(--gold); color: var(--gold); background: rgba(244,196,48,0.14); }
+
+    /* System-bar safe, high-target bottom navigation */
+    nav {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      background: var(--navy);
+      border-top: 1.5px solid var(--border);
+      display: grid; grid-template-columns: repeat(5, 1fr);
+      padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px));
+      z-index: 40;
+      box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.45);
+    }
+    nav button {
+      background: none; border: none; color: var(--slate);
+      font-size: 11px; font-weight: 800;
+      min-height: 48px; padding: 4px 2px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    }
+    nav button .nav-ico { font-size: 15px; line-height: 1; }
+    nav button.active {
+      color: var(--gold);
+      background: rgba(244, 196, 48, 0.12);
+    }
+
+    input[type="text"], input[type="number"], input[type="password"], textarea {
+      width: 100%; padding: 9px 10px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--abyss); color: var(--white); margin-top: 4px; margin-bottom: 10px; font-size: 13px;
+    }
+    .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 6px; flex-shrink: 0; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+    .dot.live { animation: pulse 2s ease-in-out infinite; }
+    .install-banner { background: rgba(244,196,48,0.12); border: 1px solid var(--gold); border-radius: 10px; padding: 10px 12px; display: none; justify-content: space-between; align-items: center; gap: 10px; }
+    .toast { background: #1e293b; border: 1px solid var(--gold); color: var(--white); padding: 10px 12px; border-radius: 10px; font-size: 12px; display: none; line-height: 1.4; }
+    .err-banner { background: rgba(239,68,68,0.18); border: 1px solid var(--red); color: #fecaca; padding: 10px 12px; border-radius: 10px; font-size: 11.5px; display: none; line-height: 1.4; font-family: ui-monospace, monospace; }
+    .hint-strip { font-size: 11px; color: var(--slate); text-align: center; padding: 2px 0; }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(3,9,20,0.86); z-index: 60;
+      display: none; align-items: center; justify-content: center; padding: 14px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      background: var(--navy); border: 1.5px solid var(--gold); border-radius: 14px;
+      width: 100%; max-width: 460px; padding: 16px; max-height: 88vh; overflow-y: auto;
+    }
+    .hex-log {
+      background: #030914; border: 1px solid var(--border); border-radius: 8px;
+      padding: 8px; font-family: ui-monospace, monospace; font-size: 10.5px;
+      color: var(--cyan); max-height: 130px; overflow-y: auto; line-height: 1.45;
+      margin-bottom: 8px; white-space: pre-wrap;
+    }
+
+    @keyframes alarmFlash {
+      0%, 100% { background: rgba(127, 29, 29, 0.94); border-color: var(--gold); }
+      50% { background: rgba(220, 38, 38, 0.96); border-color: #ffffff; }
+    }
+    .alarm-overlay {
+      position: fixed; inset: 0; background: rgba(4, 10, 20, 0.9); z-index: 120;
+      display: none; align-items: center; justify-content: center; padding: 20px;
+    }
+    .alarm-overlay.open { display: flex; }
+    .alarm-box {
+      width: 100%; max-width: 420px; border-radius: 18px; border: 3px solid var(--gold);
+      padding: 22px 18px; text-align: center; animation: alarmFlash 0.55s ease-in-out infinite;
+      box-shadow: 0 0 40px rgba(239, 68, 68, 0.85);
+    }
+
+    .blackout-overlay {
+      position: fixed; inset: 0; background: #000000; z-index: 100;
+      display: none; flex-direction: column; align-items: center; justify-content: center;
+      color: rgba(244,196,48,0.42); text-align: center; padding: 24px; user-select: none;
+    }
+    .blackout-overlay.open { display: flex; }
+
+    .scan-item {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      padding: 10px; border-radius: 10px; background: var(--abyss);
+      border: 1px solid var(--border); margin-bottom: 7px; cursor: pointer;
+    }
+    .scan-item.jbd { border-color: rgba(244, 196, 48, 0.65); }
+    .scan-item:active { background: var(--bulkhead); }
+
+    .wiz-slots { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-bottom: 10px; }
+    .wiz-slot {
+      padding: 8px; border-radius: 8px; border: 1.5px solid var(--border);
+      background: var(--abyss); cursor: pointer; font-size: 11px;
+    }
+    .wiz-slot.active { border-color: var(--gold); background: rgba(244,196,48,0.14); }
+    .wiz-slot.bound { border-color: rgba(16,185,129,0.65); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="top-row">
+      <div class="brand">
+        <div class="shield">⚡</div>
+        <div style="min-width:0;">
+          <div class="title">BEST BATTERY MONITOR <span class="ver-pill" id="verBadge">v6.3</span></div>
+          <div class="subtitle">
+            <span id="hdrRigName">Cross Trail 20CBT</span>
+            <button type="button" class="btn-outline" style="padding:2px 7px;font-size:10px;" onclick="openRigRenameModal()">✎ Rename</button>
+          </div>
+        </div>
+      </div>
+      <div style="display:flex;gap:6px;flex-shrink:0;align-items:center;">
+        <button type="button" class="btn" id="refreshBtn" onclick="refreshAllBleLinks('button')" title="Refresh & Reconnect All BLE Links">↻ SYNC</button>
+      </div>
+    </div>
+    <div class="rig-bar" id="rigBar"></div>
+  </header>
+
+  <div id="ptrBar" class="ptr-wrap">
+    <span id="ptrIcon">↓</span>
+    <span id="ptrText">Pull down to sync all BLE batteries</span>
+  </div>
+
+  <main>
+    <div id="installBanner" class="install-banner">
+      <div style="font-size:12px;"><strong>Install BEST Battery Monitor</strong><br><span style="color:var(--slate);">Add directly to your Android home screen</span></div>
+      <button type="button" class="btn" id="installBtn">INSTALL</button>
+    </div>
+    <div id="errBox" class="err-banner" onclick="this.style.display='none'"></div>
+    <div id="toastBox" class="toast"></div>
+    <div class="hint-strip" id="pullHint">↓ Pull down on background or tap ↻ SYNC to refresh &amp; reconnect all linked batteries</div>
+    <div id="appMain" style="display:flex;flex-direction:column;gap:12px;"></div>
+  </main>
+
+  <input type="file" id="backupFileInput" accept=".json,application/json,text/plain" style="display:none;" onchange="handleBackupFileSelected(event)" />
+
+  <!-- Modal Dialog Container -->
+  <div id="modalBackdrop" class="modal-backdrop" onclick="if(event.target===this)stopNativeScanAndClose()">
+    <div id="modalContent" class="modal-card"></div>
+  </div>
+
+  <!-- Dire Looping Alarm Clock / General Quarters Klaxon Modal -->
+  <div id="alarmOverlay" class="alarm-overlay">
+    <div class="alarm-box">
+      <div style="font-size:38px;line-height:1;">🚨</div>
+      <div id="alarmTitle" style="font-size:19px;font-weight:900;color:#ffffff;letter-spacing:0.8px;margin-top:8px;">
+        LOW BATTERY RESERVE ALARM
+      </div>
+      <div id="alarmBody" style="font-size:13.5px;color:#fef2f2;margin:10px 0 18px;line-height:1.45;font-weight:600;">
+        Usable Wh has reached your configured reserve floor!
+      </div>
+      <button type="button" onclick="stopDireAlarm()" style="width:100%;padding:15px;border-radius:12px;border:none;background:var(--gold);color:var(--abyss);font-size:16px;font-weight:900;cursor:pointer;letter-spacing:0.6px;">
+        🔕 STOP / ACKNOWLEDGE ALARM
+      </button>
+    </div>
+  </div>
+
+  <!-- Pure #000000 AMOLED Overnight Logger Overlay -->
+  <div id="blackoutOverlay" class="blackout-overlay" onclick="handleBlackoutTap()">
+    <div id="blackoutBox" style="transition: transform 0.6s ease;">
+      <div style="font-size:11px;letter-spacing:1.5px;font-weight:800;">OLED NIGHT-WATCH LOGGER ACTIVE</div>
+      <div id="blackoutStats" style="font-size:20px;font-weight:900;font-family:monospace;margin:8px 0;">-- Wh • -- W</div>
+      <div id="blackoutSub" style="font-size:11px;color:rgba(148,163,184,0.45);">Logging every 60s • Low-Wh alarm armed</div>
+      <div style="font-size:10px;color:rgba(148,163,184,0.35);margin-top:18px;">Double-tap screen anywhere to exit blackout</div>
+    </div>
+  </div>
+
+  <nav>
+    <button type="button" id="tab0" class="active" onclick="setTab(0)"><span class="nav-ico">⚡</span><span>Bridge</span></button>
+    <button type="button" id="tab1" onclick="setTab(1)"><span class="nav-ico">🔋</span><span>Cells</span></button>
+    <button type="button" id="tab2" onclick="setTab(2)"><span class="nav-ico">🛡</span><span>Reserve</span></button>
+    <button type="button" id="tab3" onclick="setTab(3)"><span class="nav-ico">📊</span><span>Diag</span></button>
+    <button type="button" id="tab4" onclick="setTab(4)"><span class="nav-ico">⚙</span><span>Config</span></button>
+  </nav>
+
+  <script>
+    // Visible runtime error diagnostic guard (never allow silent freezes!)
+    window.addEventListener('error', (ev) => {
+      const box = document.getElementById('errBox');
+      if (box) {
+        box.textContent = '⚠ UI Diagnostic: ' + (ev.message || 'Script error') + ' (line ' + (ev.lineno || '?') + ') — tap to dismiss';
+        box.style.display = 'block';
+      }
+    });
+    window.addEventListener('unhandledrejection', (ev) => {
+      const msg = ev.reason && (ev.reason.message || String(ev.reason));
+      if (msg && !/NotFoundError|AbortError|cancelled/i.test(msg)) {
+        console.warn('Unhandled promise:', msg);
+      }
+    });
+
+    // Safe localStorage wrappers for Android file:// WebView & browsers
+    function safeLocalGet(key) {
+      try { return localStorage.getItem(key); } catch (_) { return null; }
+    }
+    function safeLocalSet(key, val) {
+      try { localStorage.setItem(key, val); } catch (_) {}
+    }
+    function safeLocalClearAll() {
+      [
+        'best_bms_pwa_v6_3', 'best_bms_pwa_v6_2', 'best_bms_pwa_v6_1', 'best_bms_pwa_v6',
+        'best_bms_pwa_v5', 'best_bms_pwa_v4', 'best_bms_pwa_v3', 'best_bms_pwa_v2'
+      ].forEach(k => { try { localStorage.removeItem(k); } catch (_) {} });
+    }
+
+    // Detect Native Android APK Hybrid BLE Engine (injected by MainActivity.kt)
+    const IS_NATIVE_APK = Boolean(
+      window.BestNativeBle &&
+      typeof window.BestNativeBle.isNativeApp === 'function' &&
+      window.BestNativeBle.isNativeApp()
+    );
+    if (IS_NATIVE_APK) {
+      const vb = document.getElementById('verBadge');
+      if (vb) vb.textContent = 'v6.3 APK';
+    }
+
+    // Touch-safe render lock so incoming BLE packets never replace DOM buttons mid-tap
+    let isFingerTouching = false;
+    let deferredBgRenderTimer = null;
+    window.addEventListener('touchstart', () => { isFingerTouching = true; }, { passive: true });
+    const releaseFingerLock = () => {
+      setTimeout(() => { isFingerTouching = false; }, 110);
+    };
+    window.addEventListener('touchend', releaseFingerLock, { passive: true });
+    window.addEventListener('touchcancel', releaseFingerLock, { passive: true });
+
+    function scheduleBgRender() {
+      if (deferredBgRenderTimer) return;
+      deferredBgRenderTimer = setTimeout(() => {
+        deferredBgRenderTimer = null;
+        if (isFingerTouching) {
+          scheduleBgRender();
+          return;
+        }
+        render(false);
+      }, 280);
+    }
+
+    // Service Worker Registration (PWA Web Mode only)
+    let swRegistration = null;
+    if (!IS_NATIVE_APK && 'serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      navigator.serviceWorker.register('./sw.js').then(reg => {
+        swRegistration = reg;
+        reg.update().catch(() => {});
+      }).catch(() => {});
+      navigator.serviceWorker.addEventListener('message', e => {
+        if (e.data && e.data.type === 'NOTIFICATION_TAPPED') {
+          stopDireAlarm();
+          setTab(2);
+        }
+      });
+    }
+
+    let deferredPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      document.getElementById('installBanner').style.display = 'flex';
+    });
+    document.getElementById('installBtn').addEventListener('click', async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      document.getElementById('installBanner').style.display = 'none';
+    });
+
+    function showToast(msg, ms = 4500) {
+      const el = document.getElementById('toastBox');
+      if (!el) return;
+      el.textContent = msg;
+      el.style.display = 'block';
+      clearTimeout(window._toastT);
+      window._toastT = setTimeout(() => { el.style.display = 'none'; }, ms);
+    }
+
+    function escHtml(str) {
+      return String(str ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    const bytesToHex = arr => Array.from(arr).map(b => b.toString(16).padStart(2, '0').toUpperCase()).join(' ');
+
+    const PROT_FLAGS = [
+      'Cell Overvoltage', 'Cell Undervoltage', 'Pack Overvoltage', 'Pack Undervoltage',
+      'Charge Over-Temp', 'Charge Freeze (<32°F)', 'Discharge Over-Temp', 'Discharge Low-Temp',
+      'Charge Overcurrent', 'Discharge Overcurrent', 'Short Circuit', 'AFE IC Fault', 'Software MOS Lock'
+    ];
+
+    function getRigTopologyInfo(rig) {
+      if (rig.isStandalone) {
+        const n = Math.min(8, Math.max(1, rig.indCount || 4));
+        return {
+          code: n === 1 ? '1×12V' : `IND-${n}`,
+          label: `Standalone (${n} Independent 12.8V Pack${n > 1 ? 's' : ''})`,
+          volts: 12, nomVolts: 12.8, slots: n, S: 1, P: n, order: 'IND', multiplex: n > 5
+        };
+      }
+      const S = Math.min(4, Math.max(1, rig.seriesCount || 2));
+      const P = Math.min(4, Math.max(1, rig.parallelCount || 2));
+      const order = rig.wiringOrder === 'S_FIRST' ? 'S_FIRST' : 'P_FIRST';
+      const slots = S * P;
+      const volts = S * 12;
+      const nomVolts = +(S * 12.8).toFixed(1);
+      let code = '1S1P';
+      if (S === 1 && P === 1) code = '1S1P';
+      else if (S === 1) code = `${P}P`;
+      else if (P === 1) code = `${S}S`;
+      else code = order === 'P_FIRST' ? `${P}P${S}S` : `${S}S${P}P`;
+
+      let desc = '';
+      if (S === 1 && P === 1) desc = 'Single 12.8V LiFePO4 Battery';
+      else if (S === 1) desc = `${P} Batteries in Parallel`;
+      else if (P === 1) desc = `${S} Batteries in Series`;
+      else if (order === 'P_FIRST') desc = `${S} Parallel Groups of ${P} Wired in Series`;
+      else desc = `${P} Series Strings of ${S} Wired in Parallel`;
+
+      return {
+        code, label: `${code} (${volts}V Class / ${nomVolts}V Nom — ${desc}, ${slots} Bat)`,
+        volts, nomVolts, slots, S, P, order, multiplex: slots > 5
+      };
+    }
+
+    function ensureRigSlots(rig) {
+      const info = getRigTopologyInfo(rig);
+      if (!Array.isArray(rig.batteries)) rig.batteries = [];
+      while (rig.batteries.length < Math.max(4, info.slots)) {
+        const idx = rig.batteries.length + 1;
+        rig.batteries.push(makeDefaultSlot('Battery #' + idx, 'UNASSIGNED', 100));
+      }
+    }
+
+    function migrateLegacyTopologyFields(rig) {
+      if (typeof rig.seriesCount === 'number' && typeof rig.parallelCount === 'number') {
+        ensureRigSlots(rig);
+        return;
+      }
+      const t = rig.topology || '2P2S';
+      rig.isStandalone = false;
+      rig.indCount = 4;
+      rig.wiringOrder = 'P_FIRST';
+      if (t === '2P2S') { rig.seriesCount = 2; rig.parallelCount = 2; rig.wiringOrder = 'P_FIRST'; }
+      else if (t === '2S2P') { rig.seriesCount = 2; rig.parallelCount = 2; rig.wiringOrder = 'S_FIRST'; }
+      else if (t === '4P') { rig.seriesCount = 1; rig.parallelCount = 4; }
+      else if (t === '4S') { rig.seriesCount = 4; rig.parallelCount = 1; }
+      else if (t === '2P') { rig.seriesCount = 1; rig.parallelCount = 2; }
+      else if (t === '2S') { rig.seriesCount = 2; rig.parallelCount = 1; }
+      else if (t === '1S1P') { rig.seriesCount = 1; rig.parallelCount = 1; }
+      else if (t === 'IND') { rig.isStandalone = true; rig.indCount = 4; rig.seriesCount = 1; rig.parallelCount = 1; }
+      else { rig.seriesCount = 2; rig.parallelCount = 2; }
+      ensureRigSlots(rig);
+    }
+
+    function makeDefaultSlot(name, mac, ratedAh = 100) {
+      return {
+        name, mac, hwMac: '', bleId: '', ratedAh,
+        v: 13.30, a: 0.0, soc: 95, remAh: 95.0, nomAh: ratedAh,
+        cycles: 0, tempF: 72, tempsF: [72],
+        chgMos: true, disMos: true, balMask: 0, protMask: 0,
+        cells: [3.325, 3.325, 3.325, 3.325],
+        linked: false, connecting: false, lastSeen: 0, rxCount: 0
+      };
+    }
+
+    function defaultLoadsForRig(isCrossTrail = false) {
+      if (isCrossTrail) {
+        return [
+          { id: 'ld_fridge', name: 'RV Fridge', watts: 74, duty: 100, on: true },
+          { id: 'ld_starlink', name: 'Starlink Mini', watts: 32, duty: 100, on: false },
+          { id: 'ld_idle', name: 'Detectors / Idle Avionics', watts: 12, duty: 100, on: false }
+        ];
+      }
+      return [
+        { id: 'ld_1', name: '12V Fridge / Cooler', watts: 60, duty: 60, on: true }
+      ];
+    }
+
+    function ensureRigReserveConfig(rig, isCrossTrail = false) {
+      if (!Array.isArray(rig.loads) || !rig.loads.length) rig.loads = defaultLoadsForRig(isCrossTrail);
+      if (typeof rig.reserveHours !== 'number' || rig.reserveHours <= 0) rig.reserveHours = 12;
+      if (typeof rig.cushionPct !== 'number') rig.cushionPct = 0;
+      if (typeof rig.reserveWh !== 'number' || rig.reserveWh < 0) rig.reserveWh = isCrossTrail ? 888 : 432;
+      if (typeof rig.alertsEnabled !== 'boolean') rig.alertsEnabled = false;
+      if (typeof rig.chimeEnabled !== 'boolean') rig.chimeEnabled = true;
+      if (!rig.alarmStyle) rig.alarmStyle = 'alarm_clock';
+      if (typeof rig.useCalcAsStandby !== 'boolean') rig.useCalcAsStandby = true;
+      if (!rig.nightSnap) rig.nightSnap = null;
+      if (!rig.lastNightAudit) rig.lastNightAudit = null;
+      if (!Array.isArray(rig.nightLog)) rig.nightLog = [];
+    }
+
+    const DEFAULT_PROFILES = [
+      {
+        id: 'rig_crosstrail', name: 'Cross Trail 20CBT',
+        seriesCount: 2, parallelCount: 2, wiringOrder: 'P_FIRST', isStandalone: false, indCount: 4,
+        standbyWatts: 74, reserveHours: 12, cushionPct: 0, reserveWh: 888,
+        alertsEnabled: false, chimeEnabled: true, alarmStyle: 'alarm_clock', useCalcAsStandby: true,
+        loads: defaultLoadsForRig(true),
+        nightSnap: null, lastNightAudit: null, nightLog: [],
+        batteries: [
+          makeDefaultSlot('Pair A - Port #1', 'LifePoe4 #1', 100),
+          makeDefaultSlot('Pair A - Port #2', 'LifePo4 #2', 100),
+          makeDefaultSlot('Pair B - Stbd #3', 'LifePo4 #3', 100),
+          makeDefaultSlot('Pair B - Stbd #4', 'LifePoe4 #4', 100)
+        ]
+      },
+      {
+        id: 'rig_template', name: 'My Battery Bank',
+        seriesCount: 1, parallelCount: 2, wiringOrder: 'P_FIRST', isStandalone: false, indCount: 2,
+        standbyWatts: 0, reserveHours: 12, cushionPct: 0, reserveWh: 432,
+        alertsEnabled: false, chimeEnabled: true, alarmStyle: 'alarm_clock', useCalcAsStandby: true,
+        loads: defaultLoadsForRig(false),
+        nightSnap: null, lastNightAudit: null, nightLog: [],
+        batteries: [1, 2, 3, 4].map(i => makeDefaultSlot('Battery #' + i, 'UNASSIGNED', 100))
+      }
+    ];
+
+    function sanitizeLoadedState(parsed) {
+      if (!parsed || !Array.isArray(parsed.profiles) || !parsed.profiles.length) {
+        return JSON.parse(JSON.stringify({ profiles: DEFAULT_PROFILES, activeId: 'rig_crosstrail' }));
+      }
+      parsed.profiles.forEach(p => {
+        migrateLegacyTopologyFields(p);
+        ensureRigReserveConfig(p, p.id === 'rig_crosstrail');
+        if (typeof p.standbyWatts !== 'number') p.standbyWatts = 0;
+        if (typeof p.bgServiceEnabled !== 'boolean') p.bgServiceEnabled = false;
+        (p.batteries || []).forEach(b => {
+          b.linked = false;
+          b.connecting = false;
+          b.a = 0.0;
+          b.rxCount = 0;
+          if (!b.bleId) b.bleId = '';
+          if (!b.hwMac) b.hwMac = '';
+          if (!b.origBleName) b.origBleName = (b.mac && b.mac !== 'UNASSIGNED') ? b.mac : '';
+          if (b.bleHwRenamed && /^Battery #\d+$/i.test(b.name || '') && b.mac && b.mac !== 'UNASSIGNED') {
+            b.name = b.mac;
+          }
+          if (!b.ratedAh || b.ratedAh < 10) b.ratedAh = 100;
+          b.nomAh = b.ratedAh;
+          b.remAh = +((b.soc / 100) * b.ratedAh).toFixed(1);
+          if (typeof b.tempF !== 'number') b.tempF = 72;
+          if (!Array.isArray(b.tempsF) || !b.tempsF.length) b.tempsF = [b.tempF];
+          if (typeof b.chgMos !== 'boolean') b.chgMos = true;
+          if (typeof b.disMos !== 'boolean') b.disMos = true;
+          if (!Array.isArray(b.cells) || !b.cells.length) b.cells = [3.325, 3.325, 3.325, 3.325];
+        });
+      });
+      if (!parsed.profiles.some(p => p.id === parsed.activeId)) {
+        parsed.activeId = parsed.profiles[0].id;
+      }
+      return parsed;
+    }
+
+    function loadInitialState() {
+      let nativeRaw = null;
+      if (IS_NATIVE_APK) {
+        try { nativeRaw = window.BestNativeBle.loadStateJson(); } catch (_) {}
+      }
+      const raw = (nativeRaw && nativeRaw.length > 10 ? nativeRaw : null)
+        || safeLocalGet('best_bms_pwa_v6_3')
+        || safeLocalGet('best_bms_pwa_v6_2')
+        || safeLocalGet('best_bms_pwa_v6_1')
+        || safeLocalGet('best_bms_pwa_v6')
+        || safeLocalGet('best_bms_pwa_v5');
+      let parsed = null;
+      try { parsed = JSON.parse(raw || 'null'); } catch (_) {}
+      const clean = sanitizeLoadedState(parsed);
+      const serialized = JSON.stringify(clean);
+      safeLocalSet('best_bms_pwa_v6_3', serialized);
+      if (IS_NATIVE_APK) { try { window.BestNativeBle.saveStateJson(serialized); } catch (_) {} }
+      return clean;
+    }
+
+    let state = loadInitialState();
+    let currentTab = 0;
+    let isBulkRefreshing = false;
+    let bleRenameBusy = false;
+    let bgPollBusy = false;
+    let wakeLockHandle = null;
+    let modalOpen = false;
+    let blackoutActive = false, blackoutLoggerTimer = null, lastBlackoutTap = 0;
+
+    const bleSessions = {};
+    const alertState = {};
+
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+    async function waitForBleIdle(maxWaitMs = 900) {
+      const t0 = Date.now();
+      while (bgPollBusy && (Date.now() - t0) < maxWaitMs) {
+        await sleep(45);
+      }
+    }
+
+    function isUserInteracting() {
+      if (modalOpen || isFingerTouching) return true;
+      const ae = document.activeElement;
+      if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'SELECT' || ae.tagName === 'TEXTAREA')) return true;
+      return false;
+    }
+
+    function save(skipRender = false) {
+      const toStore = JSON.parse(JSON.stringify(state));
+      toStore.profiles.forEach(p => p.batteries.forEach(b => { b.linked = false; b.connecting = false; }));
+      const serialized = JSON.stringify(toStore);
+      safeLocalSet('best_bms_pwa_v6_3', serialized);
+      if (IS_NATIVE_APK) { try { window.BestNativeBle.saveStateJson(serialized); } catch (_) {} }
+      if (!skipRender) render(true);
+    }
+
+    function factoryResetAll() {
+      if (!confirm('Reset all profiles and local storage back to factory defaults?')) return;
+      if (IS_NATIVE_APK) {
+        try { window.BestNativeBle.stopNativeAlarm(); } catch (_) {}
+        try { window.BestNativeBle.disconnectAll(); } catch (_) {}
+        try { window.BestNativeBle.saveStateJson(''); } catch (_) {}
+      }
+      safeLocalClearAll();
+      location.reload();
+    }
+
+    function activeRig() { return state.profiles.find(p => p.id === state.activeId) || state.profiles[0]; }
+
+    function setTab(t) {
+      currentTab = t;
+      [0, 1, 2, 3, 4].forEach(i => {
+        const btn = document.getElementById('tab' + i);
+        if (btn) btn.classList.toggle('active', i === t);
+      });
+      window.scrollTo(0, 0);
+      render(true);
+    }
+
+    async function syncWakeLock() {
+      const shouldHold = blackoutActive || activeRig().batteries.some(b => b.linked);
+      if (IS_NATIVE_APK) {
+        try { window.BestNativeBle.setKeepScreenOn(Boolean(shouldHold)); } catch (_) {}
+        return;
+      }
+      if (shouldHold && 'wakeLock' in navigator && !wakeLockHandle) {
+        try { wakeLockHandle = await navigator.wakeLock.request('screen'); } catch (_) {}
+      } else if (!shouldHold && wakeLockHandle) {
+        try { await wakeLockHandle.release(); } catch (_) {}
+        wakeLockHandle = null;
+      }
+    }
+
+    function formatHMS(hours) {
+      if (hours === null || !isFinite(hours) || hours < 0) return '--:--:--';
+      if (hours === 0) return '00:00:00';
+      if (hours > 999) return '>999h';
+      const totalSec = Math.round(hours * 3600);
+      const h = Math.floor(totalSec / 3600);
+      const m = Math.floor((totalSec % 3600) / 60);
+      const s = totalSec % 60;
+      return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+    }
+
+    function formatClockETA(hours) {
+      if (hours === null || !isFinite(hours) || hours <= 0 || hours > 72) return '';
+      const eta = new Date(Date.now() + hours * 3600 * 1000);
+      return 'ETA ' + eta.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    }
+
+    function formatAgo(ts) {
+      if (!ts) return 'never';
+      const sec = Math.max(0, Math.round((Date.now() - ts) / 1000));
+      if (sec <= 2) return 'just now';
+      if (sec < 60) return sec + 's ago';
+      return Math.floor(sec / 60) + 'm ago';
+    }
+
+    function rssiBarsLabel(rssi) {
+      if (rssi >= -62) return '▂▄▆█';
+      if (rssi >= -74) return '▂▄▆_';
+      if (rssi >= -85) return '▂▄__';
+      return '▂___';
+    }
+
+    // =========================================================================
+    // DIRE ALARM CLOCK & NAVAL GENERAL QUARTERS KLAXON (NATIVE USAGE_ALARM + WEBAUDIO)
+    // =========================================================================
+    let sharedAudioCtx = null;
+    let alarmLoopTimer = null;
+    let alarmAutoStopTimer = null;
+
+    function getUnlockedAudioCtx() {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return null;
+      if (!sharedAudioCtx) sharedAudioCtx = new Ctx();
+      if (sharedAudioCtx.state === 'suspended') {
+        sharedAudioCtx.resume().catch(() => {});
+      }
+      return sharedAudioCtx;
+    }
+
+    window.addEventListener('touchstart', () => { getUnlockedAudioCtx(); }, { once: true, passive: true });
+    window.addEventListener('click', () => { getUnlockedAudioCtx(); }, { once: true });
+
+    function playSingleAlarmCycle(style = 'alarm_clock') {
+      if (style === 'silent') return;
+      try {
+        const ctx = getUnlockedAudioCtx();
+        if (!ctx) return;
+
+        const comp = ctx.createDynamicsCompressor();
+        comp.threshold.setValueAtTime(-16, ctx.currentTime);
+        comp.knee.setValueAtTime(6, ctx.currentTime);
+        comp.ratio.setValueAtTime(12, ctx.currentTime);
+        comp.attack.setValueAtTime(0.002, ctx.currentTime);
+        comp.release.setValueAtTime(0.08, ctx.currentTime);
+
+        const master = ctx.createGain();
+        master.gain.setValueAtTime(0.96, ctx.currentTime);
+        comp.connect(master);
+        master.connect(ctx.destination);
+
+        const t0 = ctx.currentTime;
+
+        if (style === 'klaxon') {
+          for (let w = 0; w < 2; w++) {
+            const st = t0 + w * 0.54;
+            const osc1 = ctx.createOscillator();
+            const osc2 = ctx.createOscillator();
+            const g = ctx.createGain();
+
+            osc1.type = 'sawtooth';
+            osc2.type = 'square';
+            osc1.frequency.setValueAtTime(580, st);
+            osc1.frequency.exponentialRampToValueAtTime(1560, st + 0.36);
+            osc1.frequency.setValueAtTime(2480, st + 0.37);
+
+            osc2.frequency.setValueAtTime(870, st);
+            osc2.frequency.exponentialRampToValueAtTime(2340, st + 0.36);
+            osc2.frequency.setValueAtTime(1980, st + 0.37);
+
+            g.gain.setValueAtTime(0.001, st);
+            g.gain.linearRampToValueAtTime(0.85, st + 0.015);
+            g.gain.setValueAtTime(0.85, st + 0.47);
+            g.gain.exponentialRampToValueAtTime(0.001, st + 0.50);
+
+            osc1.connect(g);
+            osc2.connect(g);
+            g.connect(comp);
+            osc1.start(st); osc2.start(st);
+            osc1.stop(st + 0.51); osc2.stop(st + 0.51);
+          }
+        } else {
+          const pulseOffsets = [0.00, 0.14, 0.28, 0.42, 0.72, 0.86];
+          pulseOffsets.forEach(off => {
+            const st = t0 + off;
+            const dur = 0.095;
+            const oHi = ctx.createOscillator();
+            const oDetune = ctx.createOscillator();
+            const oSub = ctx.createOscillator();
+            const g = ctx.createGain();
+
+            oHi.type = 'square';
+            oDetune.type = 'sawtooth';
+            oSub.type = 'square';
+
+            oHi.frequency.setValueAtTime(2420, st);
+            oDetune.frequency.setValueAtTime(2442, st);
+            oSub.frequency.setValueAtTime(1210, st);
+
+            g.gain.setValueAtTime(0.001, st);
+            g.gain.linearRampToValueAtTime(0.9, st + 0.004);
+            g.gain.setValueAtTime(0.9, st + dur - 0.008);
+            g.gain.exponentialRampToValueAtTime(0.001, st + dur);
+
+            oHi.connect(g);
+            oDetune.connect(g);
+            oSub.connect(g);
+            g.connect(comp);
+
+            oHi.start(st); oDetune.start(st); oSub.start(st);
+            oHi.stop(st + dur + 0.01); oDetune.stop(st + dur + 0.01); oSub.stop(st + dur + 0.01);
+          });
+        }
+      } catch (e) {
+        console.warn('Audio alarm error:', e);
+      }
+    }
+
+    function triggerDireAlarm(title, body, maxDurationMs = 90000) {
+      const rig = activeRig();
+      stopDireAlarm();
+
+      document.getElementById('alarmTitle').textContent = title;
+      document.getElementById('alarmBody').textContent = body;
+      document.getElementById('alarmOverlay').classList.add('open');
+
+      const style = !rig.chimeEnabled ? 'silent' : (rig.alarmStyle || 'alarm_clock');
+      const hasNativeAlarm = IS_NATIVE_APK && typeof window.BestNativeBle.startNativeAlarm === 'function';
+
+      if (hasNativeAlarm && style !== 'silent') {
+        try { window.BestNativeBle.startNativeAlarm(style); } catch (_) {}
+      }
+
+      const fireCycle = () => {
+        if (!hasNativeAlarm) {
+          playSingleAlarmCycle(style);
+        }
+        if (IS_NATIVE_APK) {
+          try { window.BestNativeBle.vibratePattern('420,110,420,110,600'); } catch (_) {}
+        } else if (navigator.vibrate) {
+          try { navigator.vibrate([420, 110, 420, 110, 600]); } catch (_) {}
+        }
+      };
+
+      fireCycle();
+      alarmLoopTimer = setInterval(fireCycle, 1180);
+      alarmAutoStopTimer = setTimeout(() => { stopDireAlarm(); }, maxDurationMs);
+    }
+
+    function stopDireAlarm() {
+      if (alarmLoopTimer) { clearInterval(alarmLoopTimer); alarmLoopTimer = null; }
+      if (alarmAutoStopTimer) { clearTimeout(alarmAutoStopTimer); alarmAutoStopTimer = null; }
+      if (IS_NATIVE_APK) {
+        try { if (window.BestNativeBle.stopNativeAlarm) window.BestNativeBle.stopNativeAlarm(); } catch (_) {}
+        try { window.BestNativeBle.stopVibrate(); } catch (_) {}
+      } else if (navigator.vibrate) {
+        try { navigator.vibrate(0); } catch (_) {}
+      }
+      document.getElementById('alarmOverlay').classList.remove('open');
+    }
+
+    // Modal Engine
+    function openModal(html) {
+      modalOpen = true;
+      document.getElementById('modalContent').innerHTML = html;
+      document.getElementById('modalBackdrop').classList.add('open');
+    }
+    function closeModal() {
+      modalOpen = false;
+      bleRenameBusy = false;
+      document.getElementById('modalBackdrop').classList.remove('open');
+      document.getElementById('modalContent').innerHTML = '';
+      render(true);
+    }
+
+    function openRigRenameModal() {
+      const r = activeRig();
+      openModal(`
+        <div style="color:var(--gold);font-weight:900;font-size:15px;margin-bottom:10px;">✎ Rename Rig Profile</div>
+        <label class="m-lbl">RIG / VESSEL NAME</label>
+        <input type="text" id="mdlRigName" value="${escHtml(r.name)}" maxlength="36" />
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
+          <button type="button" class="btn-subtle" onclick="closeModal()">CANCEL</button>
+          <button type="button" class="btn" onclick="saveRigRenameModal()">SAVE NAME</button>
+        </div>
+      `);
+      setTimeout(() => document.getElementById('mdlRigName')?.focus(), 60);
+    }
+    function saveRigRenameModal() {
+      const val = document.getElementById('mdlRigName')?.value?.trim();
+      if (val) activeRig().name = val;
+      closeModal();
+      save();
+    }
+
+    function openAddRigModal() {
+      openModal(`
+        <div style="color:var(--gold);font-weight:900;font-size:15px;margin-bottom:10px;">+ Create New Rig Profile</div>
+        <label class="m-lbl">NEW RIG / SETUP NAME</label>
+        <input type="text" id="mdlNewRigName" placeholder="e.g., Boat House Bank, Solar Trailer, Comms Box" maxlength="36" />
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
+          <button type="button" class="btn-subtle" onclick="closeModal()">CANCEL</button>
+          <button type="button" class="btn" onclick="confirmAddRigModal()">CREATE RIG</button>
+        </div>
+      `);
+      setTimeout(() => document.getElementById('mdlNewRigName')?.focus(), 60);
+    }
+    function confirmAddRigModal() {
+      const n = document.getElementById('mdlNewRigName')?.value?.trim() || 'New Rig';
+      const id = 'rig_' + Date.now();
+      state.profiles.push({
+        id, name: n,
+        seriesCount: 2, parallelCount: 2, wiringOrder: 'P_FIRST', isStandalone: false, indCount: 4,
+        standbyWatts: 0, reserveHours: 12, cushionPct: 0, reserveWh: 500,
+        alertsEnabled: false, chimeEnabled: true, alarmStyle: 'alarm_clock', useCalcAsStandby: true,
+        loads: defaultLoadsForRig(false),
+        nightSnap: null, lastNightAudit: null, nightLog: [],
+        batteries: [1, 2, 3, 4].map(i => makeDefaultSlot('Battery #' + i, 'UNASSIGNED', 100))
+      });
+      state.activeId = id;
+      closeModal();
+      save();
+      showToast(`Created rig profile "${n}". Configure its wiring in Config.`);
+    }
+
+    function openDeleteRigModal(targetRigId) {
+      const r = state.profiles.find(p => p.id === (targetRigId || state.activeId)) || activeRig();
+      const isLast = state.profiles.length <= 1;
+      openModal(`
+        <div style="color:var(--red);font-weight:900;font-size:15px;margin-bottom:8px;">🗑 Delete Rig Profile?</div>
+        <div style="font-size:13px;color:var(--white);line-height:1.45;margin-bottom:14px;">
+          Are you sure you want to delete <strong>${escHtml(r.name)}</strong>?
+          ${isLast ? '<br><br><span style="color:var(--amber);">Since this is your only profile, a fresh blank "My Rig" profile will be created automatically.</span>' : ''}
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;">
+          <button type="button" class="btn-subtle" onclick="closeModal()">CANCEL</button>
+          <button type="button" class="btn-danger" onclick="confirmDeleteRig('${r.id}')">🗑 DELETE RIG</button>
+        </div>
+      `);
+    }
+
+    function confirmDeleteRig(rigId) {
+      Object.keys(bleSessions).forEach(k => {
+        if (k.startsWith(rigId + '_')) {
+          bleSessions[k].manualUnlink = true;
+          if (bleSessions[k].isNative) {
+            try { window.BestNativeBle.disconnectSlot(k); } catch (_) {}
+          } else {
+            try { if (bleSessions[k].dev?.gatt?.connected) bleSessions[k].dev.gatt.disconnect(); } catch (_) {}
+          }
+          delete bleSessions[k];
+        }
+      });
+      const deletedName = state.profiles.find(p => p.id === rigId)?.name || 'Rig';
+      state.profiles = state.profiles.filter(p => p.id !== rigId);
+      if (!state.profiles.length) {
+        const freshId = 'rig_' + Date.now();
+        state.profiles.push({
+          id: freshId, name: 'My Rig',
+          seriesCount: 1, parallelCount: 2, wiringOrder: 'P_FIRST', isStandalone: false, indCount: 2,
+          standbyWatts: 0, reserveHours: 12, cushionPct: 0, reserveWh: 432,
+          alertsEnabled: false, chimeEnabled: true, alarmStyle: 'alarm_clock', useCalcAsStandby: true,
+          loads: defaultLoadsForRig(false),
+          nightSnap: null, lastNightAudit: null, nightLog: [],
+          batteries: [1, 2, 3, 4].map(i => makeDefaultSlot('Battery #' + i, 'UNASSIGNED', 100))
+        });
+      }
+      if (!state.profiles.some(p => p.id === state.activeId)) {
+        state.activeId = state.profiles[0].id;
+      }
+      closeModal();
+      syncWakeLock();
+      save();
+      showToast(`Deleted "${deletedName}".`);
+    }
+
+    // =========================================================================
+    // TRUE 12.8V/25.6V LIFEPO4 BANK CALCULATOR + SERIES BOTTLENECK PROTECTION
+    // =========================================================================
+    function calcLoadPlan(rig, ratedWh) {
+      ensureRigReserveConfig(rig, rig.id === 'rig_crosstrail');
+      const avgWatts = rig.loads.filter(l => l.on).reduce((s, l) => s + (Number(l.watts) || 0) * ((Number(l.duty) || 100) / 100), 0);
+      const hrs = Number(rig.reserveHours) || 12;
+      const loadWh = Math.round(avgWatts * hrs);
+      const cushionWh = Math.round((ratedWh || 0) * ((Number(rig.cushionPct) || 0) / 100));
+      const computedReserveWh = loadWh + cushionWh;
+      return { avgWatts: +avgWatts.toFixed(1), hrs, loadWh, cushionWh, computedReserveWh };
+    }
+
+    function calcBank(rig) {
+      ensureRigSlots(rig);
+      const topo = getRigTopologyInfo(rig);
+      const slots = topo.slots;
+      const b = rig.batteries.slice(0, slots);
+      const linkedBats = b.filter(x => x.linked);
+      const linkedCount = linkedBats.length;
+      const activeBats = topo.multiplex
+        ? b.filter(x => x.linked || (x.rxCount > 0 && (Date.now() - x.lastSeen) < 120000))
+        : linkedBats;
+      const activeCount = activeBats.length;
+
+      const socSource = activeCount > 0 ? activeBats : b;
+      const totalWeightAh = socSource.reduce((s, x) => s + (x.ratedAh || 100), 0);
+      const avgSocExact = totalWeightAh > 0
+        ? socSource.reduce((s, x) => s + x.soc * (x.ratedAh || 100), 0) / totalWeightAh
+        : 0;
+      const soc = Math.round(avgSocExact);
+
+      const effNom = x => ((x.linked || x.rxCount > 0) && x.nomAh >= (x.ratedAh || 100) * 0.7 && x.nomAh <= (x.ratedAh || 100) * 1.25)
+        ? x.nomAh : (x.ratedAh || 100);
+      const ratedNom = x => (x.ratedAh || 100);
+      const effRem = x => {
+        const n = effNom(x);
+        const ratio = n > 0 ? (x.remAh / n) : 0;
+        if ((x.linked || x.rxCount > 0) && Math.abs(ratio * 100 - x.soc) <= 4.0) return Math.min(n, Math.max(0, x.remAh));
+        return (x.soc / 100) * n;
+      };
+
+      const nomFn = activeCount > 0 ? effNom : ratedNom;
+      let v = 0, a = 0, nomBankAh = 0, remBankAh = 0, seriesFloorSoc = soc, seriesDriftV = 0, parallelSkewA = 0;
+
+      if (topo.order === 'IND' || (topo.S === 1 && topo.P >= 1)) {
+        const vSrc = activeCount > 0 ? activeBats : b;
+        v = vSrc.reduce((s, x) => s + x.v, 0) / vSrc.length;
+        a = activeCount > 0 ? activeBats.reduce((s, x) => s + x.a, 0) : 0;
+        nomBankAh = b.reduce((s, x) => s + nomFn(x), 0);
+        remBankAh = activeCount > 0
+          ? b.reduce((s, x) => s + effRem(x), 0)
+          : nomBankAh * (avgSocExact / 100);
+        if (activeCount > 1 && !rig.isStandalone) {
+          const as = activeBats.map(x => x.a);
+          parallelSkewA = Math.max(...as) - Math.min(...as);
+        }
+      } else if (topo.P === 1 && topo.S > 1) {
+        const vAvg = activeCount > 0 ? (activeBats.reduce((s, x) => s + x.v, 0) / activeCount) : (b.reduce((s, x) => s + x.v, 0) / b.length);
+        v = activeCount === slots ? b.reduce((s, x) => s + x.v, 0) : vAvg * topo.S;
+        a = activeCount > 0 ? activeBats.reduce((s, x) => s + x.a, 0) / activeCount : 0;
+        nomBankAh = Math.min(...b.map(nomFn));
+        seriesFloorSoc = Math.min(...socSource.map(x => x.soc));
+        // Series string shuts off when weakest series cell-pack hits LVD
+        remBankAh = activeCount > 0
+          ? Math.min(...socSource.map(effRem))
+          : nomBankAh * (seriesFloorSoc / 100);
+        if (activeCount > 1) {
+          const vs = activeBats.map(x => x.v);
+          seriesDriftV = Math.max(...vs) - Math.min(...vs);
+        }
+      } else if (topo.order === 'P_FIRST') {
+        const stageVs = [], stageAs = [], stageNoms = [], stageRems = [], stageSocs = [];
+        for (let s = 0; s < topo.S; s++) {
+          const group = b.slice(s * topo.P, (s + 1) * topo.P);
+          const gAct = group.filter(x => x.linked || (topo.multiplex && x.rxCount > 0));
+          const gV = gAct.length ? gAct.reduce((sum, x) => sum + x.v, 0) / gAct.length : group.reduce((sum, x) => sum + x.v, 0) / group.length;
+          stageVs.push({ v: gV, hasAct: gAct.length > 0 });
+          if (gAct.length > 0) {
+            const scaledStageA = (gAct.reduce((sum, x) => sum + x.a, 0) / gAct.length) * topo.P;
+            stageAs.push(scaledStageA);
+            if (gAct.length > 1) {
+              const as = gAct.map(x => x.a);
+              parallelSkewA = Math.max(parallelSkewA, Math.max(...as) - Math.min(...as));
+            }
+          }
+          const stgNom = group.reduce((sum, x) => sum + nomFn(x), 0);
+          const stgSoc = gAct.length
+            ? (gAct.reduce((sum, x) => sum + x.soc, 0) / gAct.length)
+            : (group.reduce((sum, x) => sum + x.soc, 0) / group.length);
+          const stgRem = gAct.length === topo.P
+            ? group.reduce((sum, x) => sum + effRem(x), 0)
+            : stgNom * (stgSoc / 100);
+          stageNoms.push(stgNom);
+          stageRems.push(stgRem);
+          stageSocs.push(stgSoc);
+        }
+        v = stageVs.reduce((sum, st) => sum + st.v, 0);
+        const liveStageVs = stageVs.filter(st => st.hasAct).map(st => st.v);
+        if (liveStageVs.length > 1) seriesDriftV = Math.max(...liveStageVs) - Math.min(...liveStageVs);
+        a = stageAs.length ? stageAs.reduce((sum, val) => sum + val, 0) / stageAs.length : 0;
+        nomBankAh = Math.min(...stageNoms);
+        // Bottleneck series stage governs true usable Ah before 24V/48V cutoff
+        remBankAh = Math.min(...stageRems);
+        seriesFloorSoc = Math.round(Math.min(...stageSocs));
+      } else {
+        const strVs = [], strAs = [], strNoms = [], strRems = [];
+        for (let p = 0; p < topo.P; p++) {
+          const strGroup = b.slice(p * topo.S, (p + 1) * topo.S);
+          const sAct = strGroup.filter(x => x.linked || (topo.multiplex && x.rxCount > 0));
+          const sV = sAct.length === topo.S
+            ? strGroup.reduce((sum, x) => sum + x.v, 0)
+            : ((sAct.length ? sAct.reduce((sum, x) => sum + x.v, 0) / sAct.length : strGroup.reduce((sum, x) => sum + x.v, 0) / strGroup.length) * topo.S);
+          strVs.push(sV);
+          if (sAct.length > 0) {
+            strAs.push(sAct.reduce((sum, x) => sum + x.a, 0) / sAct.length);
+            if (sAct.length > 1) {
+              const vs = sAct.map(x => x.v);
+              seriesDriftV = Math.max(seriesDriftV, Math.max(...vs) - Math.min(...vs));
+            }
+          }
+          const sNom = Math.min(...strGroup.map(nomFn));
+          const sRem = sAct.length
+            ? Math.min(...sAct.map(effRem))
+            : sNom * (Math.min(...strGroup.map(x => x.soc)) / 100);
+          strNoms.push(sNom);
+          strRems.push(sRem);
+        }
+        v = strVs.reduce((sum, val) => sum + val, 0) / strVs.length;
+        a = strAs.length ? (strAs.reduce((sum, val) => sum + val, 0) / strAs.length) * topo.P : 0;
+        if (strAs.length > 1) parallelSkewA = Math.max(...strAs) - Math.min(...strAs);
+        nomBankAh = strNoms.reduce((sum, val) => sum + val, 0);
+        remBankAh = strRems.reduce((sum, val) => sum + val, 0);
+      }
+
+      const ratedWh = Math.round(nomBankAh * topo.nomVolts);
+      const effectiveV = activeCount > 0 && v > 5 ? v : topo.nomVolts;
+      const w = v * a;
+      const whUsable = Math.round(remBankAh * effectiveV);
+
+      const plan = calcLoadPlan(rig, ratedWh);
+      const reserveWh = typeof rig.reserveWh === 'number' ? rig.reserveWh : plan.computedReserveWh;
+      const effectiveStandbyW = rig.useCalcAsStandby && plan.avgWatts > 0 ? plan.avgWatts : (rig.standbyWatts || 0);
+
+      const ahToFull = Math.max(0, nomBankAh - remBankAh);
+      const whAboveReserve = Math.max(0, whUsable - reserveWh);
+
+      let estChargeHrs = null, estEmptyHrs = null, estToReserveHrs = null, emptyUsingStandbyRef = false;
+      if (a > 0.05) estChargeHrs = ahToFull / a;
+      else if (soc >= 100 && activeCount > 0) estChargeHrs = 0;
+
+      if (a < -0.05) {
+        const liveDisWatts = Math.abs(v * a);
+        estEmptyHrs = remBankAh / Math.abs(a);
+        estToReserveHrs = liveDisWatts > 1 ? (whAboveReserve / liveDisWatts) : 0;
+      } else if (Math.abs(a) <= 0.05 && effectiveStandbyW > 0 && effectiveV > 5) {
+        const refAmps = effectiveStandbyW / effectiveV;
+        estEmptyHrs = remBankAh / refAmps;
+        estToReserveHrs = whAboveReserve / effectiveStandbyW;
+        emptyUsingStandbyRef = true;
+      }
+
+      const advisories = [];
+      if (activeCount > 0 && whUsable <= reserveWh && reserveWh > 0) {
+        advisories.push({
+          level: 'crit',
+          title: `Reserve Floor Reached (${whUsable} Wh ≤ ${reserveWh} Wh)`,
+          detail: `Bank is at or below your configured ${reserveWh} Wh reserve threshold (${rig.reserveHours}h baseline reserve).`
+        });
+      } else if (activeCount > 0 && reserveWh > 0 && whUsable <= reserveWh * 1.20) {
+        advisories.push({
+          level: 'warn',
+          title: `Approaching Reserve Floor (${whUsable} Wh / ${reserveWh} Wh)`,
+          detail: `${whAboveReserve} Wh remaining above your ${reserveWh} Wh reserve threshold.`
+        });
+      }
+
+      if (activeCount > 1 && topo.S > 1 && seriesDriftV >= 0.30) {
+        advisories.push({
+          level: 'crit',
+          title: `Series Stage Imbalance (${seriesDriftV.toFixed(2)}V spread)`,
+          detail: `Series stages differ by ${seriesDriftV.toFixed(2)}V. Individually top-charge 12V packs to 14.4V or fit a ${topo.volts}V inter-stage equalizer.`
+        });
+      } else if (activeCount > 1 && topo.S > 1 && seriesDriftV >= 0.15) {
+        advisories.push({
+          level: 'warn',
+          title: `Moderate Series Voltage Spread (${seriesDriftV.toFixed(2)}V)`,
+          detail: `Monitor series stage voltages during absorption charging.`
+        });
+      }
+
+      if (activeCount > 1 && !rig.isStandalone && Math.abs(a) > 10 && parallelSkewA > 5.0) {
+        advisories.push({
+          level: 'warn',
+          title: `Uneven Parallel Current Split (${parallelSkewA.toFixed(1)}A diff)`,
+          detail: `Inspect M8 terminal torque, busbar lugs, and equal-length cables.`
+        });
+      }
+
+      b.forEach(bat => {
+        if (!bat.linked) return;
+        const delta = Math.round((Math.max(...bat.cells) - Math.min(...bat.cells)) * 1000);
+        if (delta > 40) advisories.push({ level: 'crit', title: `${bat.name}: High Cell VolDiff (${delta}mV)`, detail: `Hold absorption voltage (14.2V–14.4V) so JBD passive balancing can equalize cells.` });
+        const minTempF = Array.isArray(bat.tempsF) && bat.tempsF.length ? Math.min(...bat.tempsF) : bat.tempF;
+        if (minTempF <= 34) advisories.push({ level: 'crit', title: `${bat.name}: Low-Temp Freeze Risk (${minTempF}°F)`, detail: `Approaching 32°F LiFePO4 charge cutoff.` });
+        if (!bat.chgMos || !bat.disMos) advisories.push({ level: 'warn', title: `${bat.name}: MOSFET Open`, detail: `ChgMos: ${bat.chgMos ? 'ON' : 'OFF'} • DisMos: ${bat.disMos ? 'ON' : 'OFF'}` });
+        if (bat.protMask) {
+          PROT_FLAGS.forEach((lbl, bit) => {
+            if (bat.protMask & (1 << bit)) advisories.push({ level: 'crit', title: `${bat.name} BMS Protection: ${lbl}`, detail: `Active protection bit on ${bat.mac}.` });
+          });
+        }
+      });
+
+      if (!advisories.length && activeCount > 0) {
+        advisories.push({ level: 'ok', title: 'All Linked Batteries Nominal', detail: `Live telemetry healthy across ${topo.code} (${topo.nomVolts}V Nom) setup.` });
+      }
+
+      return {
+        topo, v, a, w, rem: remBankAh, nom: nomBankAh, soc, avgSocExact,
+        seriesFloorSoc, seriesDriftV, parallelSkewA, whUsable, ratedWh,
+        reserveWh, whAboveReserve, effectiveStandbyW, plan,
+        estChargeHrs, estEmptyHrs, estToReserveHrs, emptyUsingStandbyRef,
+        linkedCount, activeCount, slots, b, effNom, effRem, advisories
+      };
+    }
+
+    function slotStageLabel(topo, idx) {
+      if (topo.order === 'IND') return `Pack #${idx + 1} (12.8V)`;
+      if (topo.S === 1 && topo.P === 1) return `Single 12.8V`;
+      if (topo.S === 1) return `Parallel Branch #${idx + 1}`;
+      if (topo.P === 1) return `Series Stage ${String.fromCharCode(65 + idx)} (${(idx + 1) * 12}V)`;
+      if (topo.order === 'P_FIRST') {
+        const stg = Math.floor(idx / topo.P);
+        const br = (idx % topo.P) + 1;
+        return `Stage ${String.fromCharCode(65 + stg)} (${(stg + 1) * 12}V) • P${br}`;
+      }
+      const str = Math.floor(idx / topo.S) + 1;
+      const pos = (idx % topo.S) + 1;
+      return `String #${str} • S${pos}`;
+    }
+
+    function perBatteryTimeLabel(b, sum, hasRememberedDev) {
+      const n = sum.effNom(b);
+      const r = sum.effRem(b);
+      if (b.connecting) return 'Connecting BLE...';
+      if (!b.linked) {
+        if (sum.topo.multiplex && b.rxCount > 0) return 'Mux Poll • ' + formatAgo(b.lastSeen);
+        return hasRememberedDev ? 'Saved • Pull down / RECONNECT' : 'Offline • Tap LINK';
+      }
+      if (b.a > 0.05) return '⚡ Charge: ' + formatHMS(Math.max(0, n - r) / b.a);
+      if (b.a < -0.05) return '⏳ Empty: ' + formatHMS(r / Math.abs(b.a));
+      return 'Live • ' + formatAgo(b.lastSeen);
+    }
+
+    async function sendAndroidPushNotification(title, body, tag = 'best-bms-reserve', critical = true) {
+      if (IS_NATIVE_APK) {
+        try { window.BestNativeBle.postNotification(title, body, Boolean(critical)); return true; } catch (_) {}
+      }
+      if (!('Notification' in window) || Notification.permission !== 'granted') return false;
+      const opts = {
+        body,
+        icon: './icon.svg',
+        badge: './icon.svg',
+        tag,
+        renotify: true,
+        requireInteraction: critical,
+        vibrate: critical ? [500, 140, 500, 140, 700, 140, 700] : [300, 120, 300]
+      };
+      try {
+        const reg = swRegistration || (await navigator.serviceWorker?.ready);
+        if (reg && typeof reg.showNotification === 'function') {
+          await reg.showNotification(title, opts);
+          return true;
+        }
+        new Notification(title, opts);
+        return true;
+      } catch (err) {
+        return false;
+      }
+    }
+
+    async function enablePushAlerts() {
+      getUnlockedAudioCtx();
+      if (IS_NATIVE_APK) {
+        try { window.BestNativeBle.requestAppPermissions(); } catch (_) {}
+        activeRig().alertsEnabled = true;
+        save();
+        await sendAndroidPushNotification(
+          '⚡ BEST Battery Monitor Alerts Armed',
+          `${activeRig().name}: Dire Low-Wh Alarm active at ${activeRig().reserveWh} Wh floor.`,
+          'best-bms-test',
+          false
+        );
+        showToast('Native Android Push Alerts & Hardware Alarm Stream armed!');
+        return;
+      }
+      if (!('Notification' in window)) {
+        showToast('Notifications are not supported in this browser.');
+        return;
+      }
+      const perm = await Notification.requestPermission();
+      if (perm === 'granted') {
+        activeRig().alertsEnabled = true;
+        save();
+        await sendAndroidPushNotification(
+          '⚡ BEST Battery Monitor Alerts Armed',
+          `${activeRig().name}: Dire Low-Wh Alarm active at ${activeRig().reserveWh} Wh floor.`,
+          'best-bms-test',
+          false
+        );
+        showToast('Android Push Notifications & Dire Alarm enabled!');
+      } else {
+        activeRig().alertsEnabled = false;
+        save();
+        showToast('Notification permission denied by Android. Check App Notification Settings.');
+      }
+    }
+
+    async function testDireAlarmAndNotification() {
+      getUnlockedAudioCtx();
+      const rig = activeRig();
+      if (IS_NATIVE_APK) {
+        try { window.BestNativeBle.requestAppPermissions(); } catch (_) {}
+      } else if ('Notification' in window && Notification.permission !== 'granted') {
+        try {
+          const p = await Notification.requestPermission();
+          if (p === 'granted') { rig.alertsEnabled = true; save(true); }
+        } catch (_) {}
+      }
+      sendAndroidPushNotification(
+        `🚨 ${rig.name}: DIRE RESERVE ALARM TEST`,
+        `Threshold set to ${rig.reserveWh} Wh (${rig.reserveHours}h baseline). Tap to open & silence.`,
+        'best-bms-test',
+        true
+      );
+      triggerDireAlarm(
+        `🚨 ${rig.name.toUpperCase()} ALARM TEST`,
+        `Testing ${IS_NATIVE_APK ? 'Native Hardware Alarm Stream' : 'Dire Alarm'} (${rig.alarmStyle === 'klaxon' ? 'Naval General Quarters Klaxon' : '2.4kHz Alarm Clock'}) for your ${rig.reserveWh} Wh Reserve Floor!`,
+        25000
+      );
+    }
+
+    function evaluateThresholdWatchdog(rig, sum) {
+      if (sum.activeCount === 0 || !rig.reserveWh || rig.reserveWh <= 0) return;
+      if (!alertState[rig.id]) alertState[rig.id] = { warnFired: false, critFired: false };
+      const st = alertState[rig.id];
+
+      const hr = new Date().getHours();
+      if ((hr === 21 || hr === 22 || hr === 23) && (!rig.nightSnap || (Date.now() - rig.nightSnap.ts) > 14 * 3600 * 1000)) {
+        rig.nightSnap = {
+          ts: Date.now(), auto: true,
+          remAh: +sum.rem.toFixed(2), v: +sum.v.toFixed(2), wh: sum.whUsable, soc: sum.soc
+        };
+        save(true);
+      }
+
+      if (sum.whUsable > rig.reserveWh * 1.26) st.warnFired = false;
+      if (sum.whUsable > rig.reserveWh * 1.06) st.critFired = false;
+
+      if (!rig.alertsEnabled) return;
+
+      if (sum.whUsable <= rig.reserveWh && !st.critFired) {
+        st.critFired = true;
+        st.warnFired = true;
+        sendAndroidPushNotification(
+          `🚨 ${rig.name}: ${rig.reserveWh} Wh RESERVE REACHED`,
+          `Bank is down to ${sum.whUsable} Wh (${sum.soc}% SOC, ${sum.v.toFixed(2)}V). ${rig.reserveHours}h baseline reserve floor hit!`,
+          'best-bms-reserve-' + rig.id,
+          true
+        );
+        triggerDireAlarm(
+          `🚨 ${rig.name.toUpperCase()}: ${rig.reserveWh} Wh FLOOR HIT`,
+          `Bank dropped to ${sum.whUsable} Wh (${sum.soc}% SOC • ${sum.v.toFixed(2)}V). Your ${rig.reserveHours}-hour reserve floor has been reached!`,
+          90000
+        );
+      } else if (sum.whUsable <= rig.reserveWh * 1.20 && sum.whUsable > rig.reserveWh && !st.warnFired) {
+        st.warnFired = true;
+        if (rig.chimeEnabled && rig.alarmStyle !== 'silent') {
+          playSingleAlarmCycle(rig.alarmStyle || 'alarm_clock');
+          setTimeout(() => playSingleAlarmCycle(rig.alarmStyle || 'alarm_clock'), 1200);
+        }
+        sendAndroidPushNotification(
+          `⚠ ${rig.name}: Approaching ${rig.reserveWh} Wh Reserve`,
+          `${sum.whUsable} Wh left (+${sum.whAboveReserve} Wh above your ${rig.reserveWh} Wh floor).`,
+          'best-bms-reserve-' + rig.id,
+          false
+        );
+      }
+    }
+
+    // JBD 0x03 Basic Telemetry Parser (with Multi-Probe NTC Parsing!)
+    function parseJbd03(buf, target) {
+      const dv = new DataView(new Uint8Array(buf).buffer);
+      const fet = buf.length > 24 ? buf[24] : 0x03;
+      const hiScale = (fet & 0x80) !== 0;
+      const currScale = hiScale ? 0.1 : 0.01;
+
+      target.v = +(dv.getUint16(4) * 0.01).toFixed(2);
+      target.a = +(dv.getInt16(6) * currScale).toFixed(2);
+
+      const rawRem = dv.getUint16(8);
+      const rawNom = dv.getUint16(10);
+      const rated = target.ratedAh || 100;
+
+      let capScale = hiScale ? 0.1 : 0.01;
+      if (!hiScale && rawNom > 0 && (rawNom * 0.01) < rated * 0.35 && (rawNom * 0.1) >= rated * 0.5 && (rawNom * 0.1) <= rated * 1.6) {
+        capScale = 0.1;
+      }
+      const parsedNom = +(rawNom * capScale).toFixed(2);
+      const parsedRem = +(rawRem * capScale).toFixed(2);
+
+      target.cycles = dv.getUint16(12);
+      target.balMask = dv.getUint16(16);
+      target.protMask = dv.getUint16(20);
+      if (buf.length > 23) target.soc = Math.min(100, Math.max(0, buf[23]));
+      target.chgMos = (fet & 0x01) !== 0;
+      target.disMos = (fet & 0x02) !== 0;
+
+      if (parsedNom >= rated * 0.5 && parsedNom <= rated * 1.5) {
+        target.nomAh = parsedNom;
+        target.remAh = parsedRem;
+      } else {
+        target.nomAh = rated;
+        target.remAh = +((target.soc / 100) * rated).toFixed(2);
+      }
+
+      if (buf.length > 28) {
+        const ntcCount = Math.min(4, Math.max(1, buf[26] || 1));
+        const parsedTemps = [];
+        const maxByte = 4 + buf[3];
+        for (let t = 0; t < ntcCount; t++) {
+          const offset = 27 + t * 2;
+          if (offset + 1 < maxByte && offset + 1 < buf.length - 2) {
+            const rawK = dv.getUint16(offset);
+            const c = (rawK - 2731) / 10;
+            if (c > -40 && c < 115) {
+              parsedTemps.push(Math.round((c * 9 / 5) + 32));
+            }
+          }
+        }
+        if (parsedTemps.length) {
+          target.tempsF = parsedTemps;
+          // Show cell probe (or first probe) as headline temperature
+          target.tempF = parsedTemps[parsedTemps.length > 1 ? 1 : 0];
+        }
+      }
+      target.linked = true;
+      target.connecting = false;
+      target.lastSeen = Date.now();
+      target.rxCount = (target.rxCount || 0) + 1;
+    }
+
+    const CMD_03 = new Uint8Array([0xdd, 0xa5, 0x03, 0x00, 0xff, 0xfd, 0x77]);
+    const CMD_04 = new Uint8Array([0xdd, 0xa5, 0x04, 0x00, 0xff, 0xfc, 0x77]);
+
+    const bytesToHexCompact = arr => Array.from(arr).map(b => b.toString(16).padStart(2, '0').toUpperCase()).join('');
+    const hexToBytes = hex => {
+      const clean = String(hex || '').replace(/[^0-9a-fA-F]/g, '');
+      const out = new Uint8Array(Math.floor(clean.length / 2));
+      for (let i = 0; i < out.length; i++) out[i] = parseInt(clean.substr(i * 2, 2), 16);
+      return out;
+    };
+
+    async function writeJbdCommand(session, cmdBytes, forceWithResp = false) {
+      if (!session) return false;
+      if (session.isNative) {
+        if (!session.connected) return false;
+        const run = session.writeQueue.catch(() => {}).then(async () => {
+          if (!session.connected) return false;
+          const ok = window.BestNativeBle.writeHex(session.slotKey, bytesToHexCompact(cmdBytes), Boolean(forceWithResp));
+          await sleep(60);
+          return Boolean(ok);
+        });
+        session.writeQueue = run;
+        return run;
+      }
+      if (!session.dev?.gatt?.connected || !session.tx) return false;
+      const run = session.writeQueue.catch(() => {}).then(async () => {
+        if (!session.dev?.gatt?.connected) return false;
+        const tx = session.tx;
+        const props = tx.properties || {};
+        if (props.writeWithoutResponse && typeof tx.writeValueWithoutResponse === 'function') {
+          try {
+            await tx.writeValueWithoutResponse(cmdBytes);
+            return true;
+          } catch (e) {
+            if (props.write && typeof tx.writeValueWithResponse === 'function') {
+              await tx.writeValueWithResponse(cmdBytes);
+              return true;
+            }
+            throw e;
+          }
+        } else if (props.write && typeof tx.writeValueWithResponse === 'function') {
+          await tx.writeValueWithResponse(cmdBytes);
+          return true;
+        } else {
+          await tx.writeValue(cmdBytes);
+          return true;
+        }
+      });
+      session.writeQueue = run;
+      return run;
+    }
+
+    async function pollSingleSlot(rig, slotIdx) {
+      const key = rig.id + '_' + slotIdx;
+      const session = bleSessions[key];
+      if (!session || !(session.isNative ? session.connected : session.dev?.gatt?.connected) || bleRenameBusy) return false;
+      try {
+        session.clearRxBuf();
+        await writeJbdCommand(session, CMD_03);
+        await sleep(360);
+        if (bleRenameBusy) return false;
+        await writeJbdCommand(session, CMD_04);
+        await sleep(220);
+        return true;
+      } catch (err) {
+        return false;
+      }
+    }
+
+    // =========================================================================
+    // JBD HARDWARE RENAME & REMOTE 0xE1 MOSFET CONTROL BUILDERS
+    // =========================================================================
+    function buildBleModuleRenameFrame(newNameAscii) {
+      const clean = newNameAscii.replace(/[^\x20-\x7E]/g, '').trim().slice(0, 15);
+      const enc = new TextEncoder().encode(clean);
+      const len = enc.length;
+      const frame = new Uint8Array(2 + 1 + 1 + len + 1);
+      frame[0] = 0xff; frame[1] = 0xaa; frame[2] = 0x07; frame[3] = len;
+      let sum = 0x07 + len;
+      for (let i = 0; i < len; i++) { frame[4 + i] = enc[i]; sum += enc[i]; }
+      frame[4 + len] = sum & 0xff;
+      return { frame, clean };
+    }
+
+    function buildBlePinFrame(pin6) {
+      const enc = new TextEncoder().encode(pin6.slice(0, 6));
+      const frame = new Uint8Array(2 + 1 + 1 + enc.length + 1);
+      frame[0] = 0xff; frame[1] = 0xaa; frame[2] = 0x15; frame[3] = enc.length;
+      let sum = 0x15 + enc.length;
+      for (let i = 0; i < enc.length; i++) { frame[4 + i] = enc[i]; sum += enc[i]; }
+      frame[4 + enc.length] = sum & 0xff;
+      return frame;
+    }
+
+    function buildJbdReadFrame(reg) {
+      const crc = (0x10000 - (reg & 0xff)) & 0xffff;
+      return new Uint8Array([0xdd, 0xa5, reg & 0xff, 0x00, (crc >> 8) & 0xff, crc & 0xff, 0x77]);
+    }
+
+    function buildJbdWriteFrame(reg, payloadBytes) {
+      const len = payloadBytes.length;
+      let s = (reg & 0xff) + len;
+      for (let i = 0; i < len; i++) s += payloadBytes[i];
+      const crc = (0x10000 - (s & 0xffff)) & 0xffff;
+      const out = new Uint8Array(4 + len + 3);
+      out[0] = 0xdd;
+      out[1] = 0x5a;
+      out[2] = reg & 0xff;
+      out[3] = len;
+      out.set(payloadBytes, 4);
+      out[4 + len] = (crc >> 8) & 0xff;
+      out[4 + len + 1] = crc & 0xff;
+      out[4 + len + 2] = 0x77;
+      return out;
+    }
+
+    async function setHardwareMosfetState(slotIdx, lockMask, labelDesc) {
+      const rig = activeRig();
+      const b = rig.batteries[slotIdx];
+      const key = rig.id + '_' + slotIdx;
+      const sess = bleSessions[key];
+      if (!sess || !(sess.isNative ? sess.connected : (sess.dev?.gatt?.connected && sess.tx))) {
+        showToast('Connect battery over BLE first to toggle BMS MOSFETs.');
+        return;
+      }
+      if (lockMask !== 0x00) {
+        const warnMsg = `SAFETY CONFIRMATION (${b.name}):\n\nSend JBD 0xE1 MOSFET command "${labelDesc}"?\n\nTurning OFF Discharge MOSFETs cuts 12V output from this battery immediately.`;
+        if (!confirm(warnMsg)) return;
+      }
+      const stEl = document.getElementById('mdlMosStatus');
+      if (stEl) { stEl.style.color = 'var(--cyan)'; stEl.textContent = `Sending JBD 0xE1 (${labelDesc})...`; }
+      bleRenameBusy = true;
+      try {
+        await waitForBleIdle(800);
+        const mosCmd = buildJbdWriteFrame(0xe1, new Uint8Array([0x00, lockMask & 0x03]));
+        await writeJbdCommand(sess, mosCmd);
+        await sleep(320);
+        bleRenameBusy = false;
+        await pollSingleSlot(rig, slotIdx);
+        if (stEl) {
+          stEl.style.color = 'var(--green)';
+          stEl.textContent = `✓ Updated MOSFETs → ChgMos: ${b.chgMos ? 'ON' : 'OFF'} • DisMos: ${b.disMos ? 'ON' : 'OFF'}`;
+        }
+        showToast(`${b.name}: MOSFET command (${labelDesc}) applied.`);
+      } catch (e) {
+        if (stEl) { stEl.style.color = 'var(--red)'; stEl.textContent = 'MOSFET write failed: ' + (e.message || e); }
+      } finally {
+        bleRenameBusy = false;
+      }
+    }
+
+    async function connectDeviceToSlot(dev, rig, slotIdx, silent = false) {
+      const target = rig.batteries[slotIdx];
+      const key = rig.id + '_' + slotIdx;
+
+      target.connecting = true;
+      if (dev.name) {
+        target.origBleName = dev.name;
+        if (!target.bleHwRenamed || target.mac === 'UNASSIGNED') target.mac = dev.name;
+      }
+      if (dev.id) target.bleId = dev.id;
+      save(true);
+      scheduleBgRender();
+
+      if (bleSessions[key]?.onDisc) {
+        try { bleSessions[key].dev.removeEventListener('gattserverdisconnected', bleSessions[key].onDisc); } catch (_) {}
+      }
+      if (bleSessions[key]?.rx && bleSessions[key]?.onNotify) {
+        try { bleSessions[key].rx.removeEventListener('characteristicvaluechanged', bleSessions[key].onNotify); } catch (_) {}
+      }
+
+      let buf = [];
+      let lastByteAt = 0;
+      const clearRxBuf = () => { buf = []; };
+
+      const onNotify = (e) => {
+        const dvIn = e.target.value;
+        const arr = new Uint8Array(dvIn.buffer, dvIn.byteOffset, dvIn.byteLength);
+        const now = Date.now();
+
+        if (bleSessions[key]?.rawSniffer) {
+          try { bleSessions[key].rawSniffer(arr); } catch (_) {}
+        }
+        if (arr.length >= 4 && arr[0] === 0xff && arr[1] === 0xaa) return;
+
+        if (buf.length > 0 && (now - lastByteAt) > 600) buf = [];
+        lastByteAt = now;
+
+        for (const byte of arr) {
+          if (buf.length === 0) {
+            if (byte === 0xdd) buf.push(byte);
+            continue;
+          }
+          buf.push(byte);
+          if (buf.length >= 4) {
+            const payloadLen = buf[3];
+            if (payloadLen > 96) {
+              buf = (byte === 0xdd) ? [0xdd] : [];
+              continue;
+            }
+            const expectedTotal = 4 + payloadLen + 3;
+            if (buf.length >= expectedTotal) {
+              const completeFrame = buf.slice(0, expectedTotal);
+              if (completeFrame[expectedTotal - 1] === 0x77) {
+                if (bleSessions[key]?.frameSniffer) {
+                  try { bleSessions[key].frameSniffer(completeFrame); } catch (_) {}
+                }
+                if (completeFrame[2] === 0x00) {
+                  if (completeFrame[1] === 0x03) {
+                    parseJbd03(completeFrame, target);
+                  } else if (completeFrame[1] === 0x04) {
+                    const dv = new DataView(new Uint8Array(completeFrame).buffer);
+                    const cells = [];
+                    for (let c = 0; c < payloadLen / 2; c++) {
+                      const vCell = +(dv.getUint16(4 + c * 2) / 1000).toFixed(3);
+                      if (vCell > 1.5 && vCell < 4.5) cells.push(vCell);
+                    }
+                    if (cells.length) target.cells = cells;
+                    target.linked = true;
+                    target.connecting = false;
+                    target.lastSeen = Date.now();
+                    target.rxCount = (target.rxCount || 0) + 1;
+                  }
+                  const sumNow = calcBank(rig);
+                  evaluateThresholdWatchdog(rig, sumNow);
+                  updateBlackoutHud(sumNow);
+                  updateReserveLiveDom(sumNow);
+                  scheduleBgRender();
+                }
+              }
+              buf = [];
+            }
+          }
+        }
+      };
+
+      const onDisc = () => {
+        target.linked = false;
+        target.connecting = false;
+        target.a = 0.0;
+        scheduleBgRender();
+        syncWakeLock();
+        const topo = getRigTopologyInfo(rig);
+        const sess = bleSessions[key];
+        if (!topo.multiplex && !bleRenameBusy && sess && !sess.manualUnlink && (sess.autoRetries || 0) < 2) {
+          sess.autoRetries = (sess.autoRetries || 0) + 1;
+          setTimeout(() => {
+            if (!target.linked && !bleRenameBusy && sess.dev && !sess.manualUnlink) {
+              connectDeviceToSlot(sess.dev, rig, slotIdx, true).catch(() => {});
+            }
+          }, 1200);
+        }
+      };
+
+      dev.addEventListener('gattserverdisconnected', onDisc);
+
+      bleSessions[key] = {
+        dev, tx: null, rx: null, onDisc, onNotify, clearRxBuf,
+        writeQueue: Promise.resolve(), manualUnlink: false,
+        autoRetries: bleSessions[key]?.autoRetries || 0,
+        rawSniffer: null, frameSniffer: null
+      };
+
+      try {
+        const topo = getRigTopologyInfo(rig);
+        if (topo.multiplex) {
+          const openKeys = Object.keys(bleSessions).filter(k => k !== key && bleSessions[k]?.dev?.gatt?.connected);
+          if (openKeys.length >= 4) {
+            const oldestKey = openKeys[0];
+            bleSessions[oldestKey].manualUnlink = true;
+            try { bleSessions[oldestKey].dev.gatt.disconnect(); } catch (_) {}
+            await sleep(220);
+          }
+        }
+
+        if (!dev.gatt.connected && typeof dev.watchAdvertisements === 'function') {
+          const ac = new AbortController();
+          await new Promise(resolve => {
+            const done = () => { try { ac.abort(); } catch (_) {} resolve(); };
+            dev.addEventListener('advertisementreceived', done, { once: true });
+            dev.watchAdvertisements({ signal: ac.signal }).catch(() => done());
+            setTimeout(done, 2600);
+          });
+          await sleep(120);
+        }
+        let server;
+        try {
+          server = dev.gatt.connected ? dev.gatt : await dev.gatt.connect();
+        } catch (firstErr) {
+          await sleep(550);
+          server = dev.gatt.connected ? dev.gatt : await dev.gatt.connect();
+        }
+        const svc = await server.getPrimaryService(0xff00);
+        const rx = await svc.getCharacteristic(0xff01);
+        const tx = await svc.getCharacteristic(0xff02);
+
+        rx.addEventListener('characteristicvaluechanged', onNotify);
+        await rx.startNotifications();
+
+        bleSessions[key].tx = tx;
+        bleSessions[key].rx = rx;
+        bleSessions[key].autoRetries = 0;
+
+        await sleep(380);
+
+        target.linked = true;
+        target.connecting = false;
+        syncWakeLock();
+        save(true);
+        render(true);
+
+        if (!bleRenameBusy) await pollSingleSlot(rig, slotIdx);
+        return true;
+      } catch (err) {
+        target.linked = false;
+        target.connecting = false;
+        target.a = 0.0;
+        render(true);
+        if (!silent) {
+          showToast(`Could not reach ${target.name} (${target.mac}). Check range & ensure old SmartBMS app is UNLINKED.`);
+        }
+        return false;
+      }
+    }
+
+    let lastPermittedCount = 0;
+    function getBlePersistenceSupport() {
+      const hasGetDevices = Boolean(navigator.bluetooth && typeof navigator.bluetooth.getDevices === 'function');
+      const hasWatchAdv = Boolean(typeof BluetoothDevice !== 'undefined' && typeof BluetoothDevice.prototype.watchAdvertisements === 'function');
+      return { hasGetDevices, hasWatchAdv, count: lastPermittedCount };
+    }
+
+    async function tryHydratePermittedDevices(rig) {
+      if (!navigator.bluetooth || typeof navigator.bluetooth.getDevices !== 'function') return 0;
+      try {
+        const permitted = await navigator.bluetooth.getDevices();
+        lastPermittedCount = permitted ? permitted.length : 0;
+        if (!permitted || !permitted.length) return 0;
+        const slots = getRigTopologyInfo(rig).slots;
+        const usedIds = new Set();
+        let matched = 0;
+        for (let i = 0; i < slots; i++) {
+          const key = rig.id + '_' + i;
+          if (bleSessions[key]?.dev) { usedIds.add(bleSessions[key].dev.id); continue; }
+          const b = rig.batteries[i];
+          let found = permitted.find(d => !usedIds.has(d.id) && (
+            (b.bleId && d.id === b.bleId) ||
+            (d.name && b.origBleName && d.name.trim().toLowerCase() === b.origBleName.trim().toLowerCase()) ||
+            (d.name && b.mac && d.name.trim().toLowerCase() === b.mac.trim().toLowerCase())
+          ));
+          if (!found && slots === 1 && permitted.length === 1 && !usedIds.has(permitted[0].id)) {
+            found = permitted[0];
+          }
+          if (found) {
+            usedIds.add(found.id);
+            b.bleId = found.id;
+            if (found.name) b.origBleName = found.name;
+            bleSessions[key] = {
+              dev: found, tx: null, rx: null, onDisc: null, onNotify: null,
+              clearRxBuf: () => {}, writeQueue: Promise.resolve(), manualUnlink: false, autoRetries: 0
+            };
+            matched++;
+          }
+        }
+        return matched;
+      } catch (_) {
+        return 0;
+      }
+    }
+
+    // =========================================================================
+    // NATIVE ANDROID APK BLE ENGINE + BATCH "LINK ALL" SCANNER WIZARD
+    // =========================================================================
+    const nativeScanResults = {};
+    let activeScanSlotIdx = null;
+    let isBatchWizardMode = false;
+
+    function findRigAndSlotByKey(slotKey) {
+      for (const p of state.profiles) {
+        const prefix = p.id + '_';
+        if (slotKey.startsWith(prefix)) {
+          const idx = parseInt(slotKey.slice(prefix.length), 10);
+          if (!isNaN(idx) && p.batteries[idx]) return { rig: p, slotIdx: idx, target: p.batteries[idx] };
+        }
+      }
+      return null;
+    }
+
+    function ensureNativeSlotSession(rig, slotIdx, mac) {
+      const key = rig.id + '_' + slotIdx;
+      const target = rig.batteries[slotIdx];
+      if (bleSessions[key] && bleSessions[key].isNative) {
+        bleSessions[key].mac = mac;
+        return bleSessions[key];
+      }
+
+      let buf = [];
+      let lastByteAt = 0;
+      const clearRxBuf = () => { buf = []; };
+
+      const processBytes = (arr) => {
+        const now = Date.now();
+        if (bleSessions[key]?.rawSniffer) {
+          try { bleSessions[key].rawSniffer(arr); } catch (_) {}
+        }
+        if (arr.length >= 4 && arr[0] === 0xff && arr[1] === 0xaa) return;
+
+        if (buf.length > 0 && (now - lastByteAt) > 650) buf = [];
+        lastByteAt = now;
+
+        for (const byte of arr) {
+          if (buf.length === 0) {
+            if (byte === 0xdd) buf.push(byte);
+            continue;
+          }
+          buf.push(byte);
+          if (buf.length >= 4) {
+            const payloadLen = buf[3];
+            if (payloadLen > 96) {
+              buf = (byte === 0xdd) ? [0xdd] : [];
+              continue;
+            }
+            const expectedTotal = 4 + payloadLen + 3;
+            if (buf.length >= expectedTotal) {
+              const completeFrame = buf.slice(0, expectedTotal);
+              if (completeFrame[expectedTotal - 1] === 0x77) {
+                if (bleSessions[key]?.frameSniffer) {
+                  try { bleSessions[key].frameSniffer(completeFrame); } catch (_) {}
+                }
+                if (completeFrame[2] === 0x00) {
+                  if (completeFrame[1] === 0x03) {
+                    parseJbd03(completeFrame, target);
+                  } else if (completeFrame[1] === 0x04) {
+                    const dv = new DataView(new Uint8Array(completeFrame).buffer);
+                    const cells = [];
+                    for (let c = 0; c < payloadLen / 2; c++) {
+                      const vCell = +(dv.getUint16(4 + c * 2) / 1000).toFixed(3);
+                      if (vCell > 1.5 && vCell < 4.5) cells.push(vCell);
+                    }
+                    if (cells.length) target.cells = cells;
+                    target.linked = true;
+                    target.connecting = false;
+                    target.lastSeen = Date.now();
+                    target.rxCount = (target.rxCount || 0) + 1;
+                  }
+                  const sumNow = calcBank(rig);
+                  evaluateThresholdWatchdog(rig, sumNow);
+                  updateBlackoutHud(sumNow);
+                  updateReserveLiveDom(sumNow);
+                  if (IS_NATIVE_APK && rig.bgServiceEnabled) {
+                    try {
+                      window.BestNativeBle.updateServiceStatus(
+                        `${rig.name} • ${sumNow.soc}% SOC`,
+                        `${sumNow.whUsable} Wh Usable (Floor: ${sumNow.reserveWh} Wh) • ${sumNow.v.toFixed(2)}V`
+                      );
+                    } catch (_) {}
+                  }
+                  scheduleBgRender();
+                }
+              }
+              buf = [];
+            }
+          }
+        }
+      };
+
+      bleSessions[key] = {
+        isNative: true, slotKey: key, mac, connected: false,
+        clearRxBuf, processBytes, writeQueue: Promise.resolve(),
+        manualUnlink: false, autoRetries: 0,
+        rawSniffer: null, frameSniffer: null, connectWaiters: []
+      };
+      return bleSessions[key];
+    }
+
+    async function connectNativeMacToSlot(mac, bleName, rig, slotIdx, silent = false) {
+      const cleanMac = String(mac || '').trim().toUpperCase();
+      if (!cleanMac || cleanMac.length < 17) return false;
+      const target = rig.batteries[slotIdx];
+      const key = rig.id + '_' + slotIdx;
+      const sess = ensureNativeSlotSession(rig, slotIdx, cleanMac);
+
+      sess.manualUnlink = false;
+      target.hwMac = cleanMac;
+      if (bleName) {
+        target.origBleName = bleName;
+        if (!target.bleHwRenamed || target.mac === 'UNASSIGNED') target.mac = bleName;
+      } else if (target.mac === 'UNASSIGNED') {
+        target.mac = cleanMac;
+      }
+      target.connecting = true;
+      save(true);
+      scheduleBgRender();
+
+      return new Promise(resolve => {
+        let settled = false;
+        const done = (ok) => {
+          if (settled) return;
+          settled = true;
+          resolve(ok);
+        };
+        sess.connectWaiters.push(done);
+        try {
+          window.BestNativeBle.connectMac(key, cleanMac);
+        } catch (e) {
+          done(false);
+        }
+        setTimeout(() => done(sess.connected), 7000);
+      });
+    }
+
+    window.__onNativeBleState = async (slotKey, stateStr, mac, devName) => {
+      const found = findRigAndSlotByKey(slotKey);
+      if (!found) return;
+      const { rig, slotIdx, target } = found;
+      const sess = ensureNativeSlotSession(rig, slotIdx, mac || target.hwMac);
+
+      if (stateStr === 'connecting') {
+        target.connecting = true;
+        scheduleBgRender();
+      } else if (stateStr === 'connected') {
+        sess.connected = true;
+        sess.autoRetries = 0;
+        target.linked = true;
+        target.connecting = false;
+        if (mac) target.hwMac = mac;
+        if (devName) {
+          target.origBleName = devName;
+          if (!target.bleHwRenamed || target.mac === 'UNASSIGNED') target.mac = devName;
+        }
+        syncWakeLock();
+        save(true);
+        scheduleBgRender();
+        while (sess.connectWaiters.length) sess.connectWaiters.shift()(true);
+        if (!bleRenameBusy) {
+          await sleep(180);
+          await pollSingleSlot(rig, slotIdx);
+          scheduleBgRender();
+        }
+      } else {
+        sess.connected = false;
+        target.linked = false;
+        target.connecting = false;
+        target.a = 0.0;
+        syncWakeLock();
+        scheduleBgRender();
+        while (sess.connectWaiters.length) sess.connectWaiters.shift()(false);
+
+        const topo = getRigTopologyInfo(rig);
+        if (!topo.multiplex && !bleRenameBusy && !sess.manualUnlink && target.hwMac && (sess.autoRetries || 0) < 2) {
+          sess.autoRetries = (sess.autoRetries || 0) + 1;
+          setTimeout(() => {
+            if (!target.linked && !bleRenameBusy && !sess.manualUnlink && target.hwMac) {
+              connectNativeMacToSlot(target.hwMac, target.origBleName, rig, slotIdx, true);
+            }
+          }, 1500);
+        }
+      }
+    };
+
+    window.__onNativeBleBytes = (slotKey, hexString) => {
+      const sess = bleSessions[slotKey];
+      if (!sess || !sess.processBytes) return;
+      sess.processBytes(hexToBytes(hexString));
+    };
+
+    window.__onNativeScanDevice = (mac, name, rssi, isJbd) => {
+      nativeScanResults[mac] = { mac, name: name || 'BLE-BMS', rssi, isJbd: Boolean(isJbd) };
+      renderNativeScanList();
+    };
+
+    function renderWizardSlotsHeader() {
+      const hdr = document.getElementById('wizardSlotsHeader');
+      if (!hdr || !isBatchWizardMode) return;
+      const rig = activeRig();
+      const slots = getRigTopologyInfo(rig).slots;
+      hdr.innerHTML = rig.batteries.slice(0, slots).map((b, idx) => {
+        const isSel = activeScanSlotIdx === idx;
+        const hasMac = Boolean(b.hwMac && b.hwMac.length === 17);
+        return `
+          <div class="wiz-slot ${isSel ? 'active' : ''} ${hasMac ? 'bound' : ''}" onclick="activeScanSlotIdx=${idx};renderWizardSlotsHeader();renderNativeScanList();">
+            <div style="font-weight:900;color:${isSel ? 'var(--gold)' : 'var(--white)'};">#${idx + 1} ${escHtml(b.name)}</div>
+            <div style="font-family:ui-monospace,monospace;font-size:10px;color:${hasMac ? 'var(--green)' : 'var(--slate)'};margin-top:2px;">
+              ${hasMac ? '✓ ' + escHtml(b.hwMac) : (isSel ? '← Tap battery below' : 'Unassigned')}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderNativeScanList() {
+      const box = document.getElementById('nativeScanListBox');
+      if (!box || activeScanSlotIdx === null) return;
+      const rig = activeRig();
+      const slots = getRigTopologyInfo(rig).slots;
+      const slotByMac = {};
+      rig.batteries.slice(0, slots).forEach((b, idx) => {
+        if (b.hwMac) slotByMac[b.hwMac.toUpperCase()] = idx + 1;
+      });
+
+      const items = Object.values(nativeScanResults).sort((a, b) => {
+        if (a.isJbd !== b.isJbd) return a.isJbd ? -1 : 1;
+        return b.rssi - a.rssi;
+      });
+      if (!items.length) {
+        box.innerHTML = `<div style="padding:16px;text-align:center;color:var(--slate);font-size:12px;"><span class="spin">↻</span> Scanning nearby Bluetooth BMS modules...<br><span style="font-size:11px;">Ensure old SmartBMS app is closed/unlinked so batteries advertise.</span></div>`;
+        return;
+      }
+      box.innerHTML = items.map(d => {
+        const safeMac = String(d.mac || '').replace(/[^0-9A-Fa-f:]/g, '').toUpperCase();
+        const usedSlot = slotByMac[safeMac];
+        return `
+          <div class="scan-item ${d.isJbd ? 'jbd' : ''}" onclick="selectNativeScannedDevice(${activeScanSlotIdx}, '${safeMac}')">
+            <div style="min-width:0;">
+              <div style="font-weight:800;font-size:13.5px;color:${d.isJbd ? 'var(--gold)' : 'var(--white)'};">
+                ${escHtml(d.name)}
+                ${usedSlot ? `<span style="color:var(--green);font-size:10.5px;"> (Slot #${usedSlot})</span>` : ''}
+              </div>
+              <div style="font-family:ui-monospace,monospace;font-size:11px;color:var(--slate);">
+                ${escHtml(safeMac)} • ${rssiBarsLabel(d.rssi)} ${d.rssi} dBm
+              </div>
+            </div>
+            <button type="button" class="btn" style="padding:6px 10px;font-size:11px;">
+              ${isBatchWizardMode ? `BIND #${activeScanSlotIdx + 1}` : 'LINK'}
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openBatchBleScannerModal() {
+      if (!IS_NATIVE_APK) {
+        pairNextBle(undefined, true);
+        return;
+      }
+      const rig = activeRig();
+      const slots = getRigTopologyInfo(rig).slots;
+      const firstUnbound = rig.batteries.slice(0, slots).findIndex(b => !b.hwMac || b.hwMac.length < 17);
+      activeScanSlotIdx = firstUnbound >= 0 ? firstUnbound : 0;
+      isBatchWizardMode = true;
+      Object.keys(nativeScanResults).forEach(k => delete nativeScanResults[k]);
+
+      openModal(`
+        <div class="row-between" style="margin-bottom:6px;">
+          <div style="color:var(--gold);font-weight:900;font-size:15px;">
+            📡 Batch Link All Batteries (${slots} Slots)
+          </div>
+          <button type="button" class="btn-outline" style="padding:4px 8px;font-size:10px;" onclick="restartNativeScan()">↻ RESCAN</button>
+        </div>
+        <div style="font-size:11px;color:var(--slate);margin-bottom:8px;line-height:1.35;">
+          Tap a slot box below, then tap its matching battery from the live scan list. Each binding auto-advances to the next slot!
+        </div>
+        <div id="wizardSlotsHeader" class="wiz-slots"></div>
+        <div id="nativeScanListBox" style="max-height:250px;overflow-y:auto;margin-bottom:10px;"></div>
+        <div style="display:flex;justify-content:space-between;gap:8px;margin-top:8px;">
+          <button type="button" class="btn-subtle" onclick="stopNativeScanAndClose()">CLOSE</button>
+          <button type="button" class="btn" onclick="finishBatchWizardAndConnectAll()">⚡ CONNECT ALL BOUND</button>
+        </div>
+      `);
+      renderWizardSlotsHeader();
+      renderNativeScanList();
+      try { window.BestNativeBle.startScan(); } catch (_) {}
+    }
+
+    async function finishBatchWizardAndConnectAll() {
+      stopNativeScanAndClose();
+      await sleep(150);
+      refreshAllBleLinks('wizard');
+    }
+
+    function openNativeBleScannerModal(slotIdx) {
+      activeScanSlotIdx = slotIdx;
+      isBatchWizardMode = false;
+      Object.keys(nativeScanResults).forEach(k => delete nativeScanResults[k]);
+      const rig = activeRig();
+      const b = rig.batteries[slotIdx];
+      openModal(`
+        <div class="row-between" style="margin-bottom:8px;">
+          <div style="color:var(--gold);font-weight:900;font-size:15px;">
+            📡 Link Battery to Slot #${slotIdx + 1} (${escHtml(b.name)})
+          </div>
+          <button type="button" class="btn-outline" style="padding:4px 8px;font-size:10px;" onclick="restartNativeScan()">↻ RESCAN</button>
+        </div>
+        <div style="font-size:11px;color:var(--slate);margin-bottom:10px;line-height:1.4;">
+          Tap your battery once below. Its hardware MAC address saves permanently on your phone for automatic zero-picker reconnect!
+        </div>
+        <div id="nativeScanListBox" style="max-height:280px;overflow-y:auto;margin-bottom:10px;"></div>
+        <div style="border-top:1px solid var(--border);padding-top:8px;">
+          <label class="m-lbl">OR ENTER KNOWN HARDWARE MAC ADDRESS MANUALLY</label>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <input type="text" id="mdlManualMac" value="${escHtml(b.hwMac || '')}" placeholder="A5:C2:37:XX:XX:XX" maxlength="17" style="margin:0;font-family:monospace;text-transform:uppercase;" />
+            <button type="button" class="btn-outline" onclick="const v=document.getElementById('mdlManualMac').value.trim().toUpperCase();if(v.length===17)selectNativeScannedDevice(${slotIdx},v,'');">BIND</button>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;margin-top:12px;">
+          <button type="button" class="btn-outline" onclick="openBatchBleScannerModal()">📡 BATCH WIZARD</button>
+          <button type="button" class="btn-subtle" onclick="stopNativeScanAndClose()">CLOSE</button>
+        </div>
+      `);
+      renderNativeScanList();
+      try { window.BestNativeBle.startScan(); } catch (_) {}
+    }
+
+    function restartNativeScan() {
+      Object.keys(nativeScanResults).forEach(k => delete nativeScanResults[k]);
+      renderNativeScanList();
+      try { window.BestNativeBle.startScan(); } catch (_) {}
+    }
+
+    function stopNativeScanAndClose() {
+      activeScanSlotIdx = null;
+      isBatchWizardMode = false;
+      if (IS_NATIVE_APK) {
+        try { window.BestNativeBle.stopScan(); } catch (_) {}
+      }
+      closeModal();
+    }
+
+    async function selectNativeScannedDevice(slotIdx, mac, name) {
+      const resolvedName = typeof name === 'string' && name ? name : (nativeScanResults[mac]?.name || '');
+      const rig = activeRig();
+      const slots = getRigTopologyInfo(rig).slots;
+
+      // Prevent duplicate MAC across two slots in the same rig
+      rig.batteries.slice(0, slots).forEach((other, idx) => {
+        if (idx !== slotIdx && (other.hwMac || '').toUpperCase() === mac.toUpperCase()) {
+          other.hwMac = '';
+          if (other.mac === mac) other.mac = 'UNASSIGNED';
+        }
+      });
+
+      if (isBatchWizardMode) {
+        const target = rig.batteries[slotIdx];
+        target.hwMac = mac.toUpperCase();
+        if (resolvedName) {
+          target.origBleName = resolvedName;
+          if (!target.bleHwRenamed || target.mac === 'UNASSIGNED') target.mac = resolvedName;
+        } else if (target.mac === 'UNASSIGNED') {
+          target.mac = mac.toUpperCase();
+        }
+        save(true);
+        const nextUnbound = rig.batteries.slice(0, slots).findIndex((b, idx) => idx > slotIdx && (!b.hwMac || b.hwMac.length < 17));
+        const anyUnbound = rig.batteries.slice(0, slots).findIndex(b => !b.hwMac || b.hwMac.length < 17);
+        if (nextUnbound >= 0) {
+          activeScanSlotIdx = nextUnbound;
+          renderWizardSlotsHeader();
+          renderNativeScanList();
+          return;
+        } else if (anyUnbound >= 0) {
+          activeScanSlotIdx = anyUnbound;
+          renderWizardSlotsHeader();
+          renderNativeScanList();
+          return;
+        } else {
+          await finishBatchWizardAndConnectAll();
+          return;
+        }
+      }
+
+      activeScanSlotIdx = null;
+      try { window.BestNativeBle.stopScan(); } catch (_) {}
+      closeModal();
+      showToast(`Binding ${resolvedName || mac} [${mac}] permanently to Slot #${slotIdx + 1}...`, 2800);
+      await connectNativeMacToSlot(mac, resolvedName, rig, slotIdx, false);
+    }
+
+    function toggleNativeBgService(enable) {
+      if (!IS_NATIVE_APK) return;
+      const rig = activeRig();
+      rig.bgServiceEnabled = Boolean(enable);
+      save();
+      const sum = calcBank(rig);
+      try {
+        window.BestNativeBle.setBackgroundService(
+          Boolean(enable),
+          `${rig.name} • ${sum.activeCount > 0 ? sum.soc + '% SOC' : 'Monitoring'}`,
+          `Reserve Floor: ${sum.reserveWh} Wh • Overnight Watch Active`
+        );
+      } catch (_) {}
+      showToast(enable
+        ? 'Screen-Off Overnight Watch ON: Lock your phone screen — 60s logging & Hardware Alarm Stream stay active!'
+        : 'Screen-Off Overnight Watch stopped.');
+    }
+
+    window.__onNativeBackgroundTick = async () => {
+      if (isBulkRefreshing || bleRenameBusy) return;
+      const rig = activeRig();
+      const topo = getRigTopologyInfo(rig);
+      for (let i = 0; i < topo.slots; i++) {
+        const key = rig.id + '_' + i;
+        const b = rig.batteries[i];
+        const sess = bleSessions[key];
+        if (sess?.isNative && sess.connected) {
+          await pollSingleSlot(rig, i);
+        } else if (b.hwMac) {
+          await connectNativeMacToSlot(b.hwMac, b.origBleName, rig, i, true);
+        }
+        await sleep(180);
+      }
+      const sNow = calcBank(rig);
+      if (sNow.activeCount > 0 && rig.bgServiceEnabled) {
+        rig.nightLog.push({
+          ts: Date.now(), v: +sNow.v.toFixed(2), a: +sNow.a.toFixed(2),
+          w: Math.round(sNow.w), wh: sNow.whUsable, soc: sNow.soc
+        });
+        if (rig.nightLog.length > 720) rig.nightLog.shift();
+        save(true);
+      }
+      evaluateThresholdWatchdog(rig, sNow);
+    };
+
+    window.__handleAndroidBack = () => {
+      if (document.getElementById('alarmOverlay')?.classList.contains('open')) {
+        stopDireAlarm();
+        return true;
+      }
+      if (blackoutActive) {
+        stopBlackoutLogger();
+        return true;
+      }
+      if (modalOpen) {
+        stopNativeScanAndClose();
+        return true;
+      }
+      if (currentTab !== 0) {
+        setTab(0);
+        return true;
+      }
+      return false;
+    };
+
+    async function refreshAllBleLinks(source = 'swipe') {
+      if (isBulkRefreshing || bleRenameBusy) return;
+      isBulkRefreshing = true;
+
+      const ptrBar = document.getElementById('ptrBar');
+      const ptrIcon = document.getElementById('ptrIcon');
+      const ptrText = document.getElementById('ptrText');
+      const syncBtn = document.getElementById('refreshBtn');
+
+      ptrBar.classList.remove('pulling', 'armed');
+      ptrBar.classList.add('refreshing');
+      ptrIcon.innerHTML = '<span class="spin">↻</span>';
+      ptrText.textContent = 'Syncing & reconnecting all BLE battery links...';
+      if (syncBtn) syncBtn.textContent = '↻ SYNCING...';
+
+      try {
+        if (IS_NATIVE_APK) {
+          try { window.BestNativeBle.stopScan(); } catch (_) {}
+        }
+        await waitForBleIdle(800);
+
+        const rig = activeRig();
+        const topo = getRigTopologyInfo(rig);
+        let refreshedCount = 0, reconnectedCount = 0, unpairedCount = 0;
+
+        if (IS_NATIVE_APK) {
+          for (let i = 0; i < topo.slots; i++) {
+            const key = rig.id + '_' + i;
+            const b = rig.batteries[i];
+            const sess = bleSessions[key];
+            if (sess?.isNative && sess.connected) {
+              const ok = await pollSingleSlot(rig, i);
+              if (ok) refreshedCount++;
+              if (topo.multiplex) {
+                sess.manualUnlink = true;
+                try { window.BestNativeBle.disconnectSlot(key); } catch (_) {}
+              }
+              await sleep(180);
+            } else if (b.hwMac && b.hwMac.length === 17) {
+              const ok = await connectNativeMacToSlot(b.hwMac, b.origBleName, rig, i, true);
+              if (ok) reconnectedCount++;
+              if (topo.multiplex) {
+                await pollSingleSlot(rig, i);
+                if (bleSessions[key]) bleSessions[key].manualUnlink = true;
+                try { window.BestNativeBle.disconnectSlot(key); } catch (_) {}
+              }
+              await sleep(220);
+            } else {
+              unpairedCount++;
+            }
+          }
+        } else {
+          await tryHydratePermittedDevices(rig);
+          for (let i = 0; i < topo.slots; i++) {
+            const key = rig.id + '_' + i;
+            const sess = bleSessions[key];
+            if (sess?.dev) {
+              sess.manualUnlink = false;
+              sess.autoRetries = 0;
+              if (sess.dev.gatt.connected && sess.tx) {
+                const ok = await pollSingleSlot(rig, i);
+                if (ok) refreshedCount++;
+              } else {
+                const ok = await connectDeviceToSlot(sess.dev, rig, i, true);
+                if (ok) reconnectedCount++;
+              }
+              if (topo.multiplex && sess.dev.gatt.connected) {
+                sess.manualUnlink = true;
+                try { sess.dev.gatt.disconnect(); } catch (_) {}
+              }
+              await sleep(180);
+            } else {
+              unpairedCount++;
+            }
+          }
+        }
+
+        if (refreshedCount > 0 || reconnectedCount > 0) {
+          const parts = [];
+          if (refreshedCount) parts.push(`${refreshedCount} refreshed`);
+          if (reconnectedCount) parts.push(`${reconnectedCount} reconnected`);
+          if (unpairedCount) parts.push(`${unpairedCount} unlinked`);
+          showToast(`BLE Sync Complete: ${parts.join(' • ')}.`, 3200);
+        } else if (IS_NATIVE_APK) {
+          const anyBound = activeRig().batteries.slice(0, getRigTopologyInfo(activeRig()).slots).some(b => b.hwMac);
+          showToast(anyBound
+            ? 'Saved batteries out of range or locked by old SmartBMS app. Check range & pull down again.'
+            : 'Tap 📡 BATCH LINK ALL (or LINK on any card) once to bind your battery MAC addresses!', 4800);
+        } else {
+          showToast('Tap LINK once on each battery card to connect over Bluetooth.', 4500);
+        }
+      } finally {
+        isBulkRefreshing = false;
+        if (syncBtn) syncBtn.textContent = '↻ SYNC';
+        setTimeout(() => {
+          ptrBar.classList.remove('refreshing', 'armed');
+          ptrBar.style.height = '0px';
+          ptrBar.style.borderBottomWidth = '0px';
+          ptrIcon.textContent = '↓';
+          ptrText.textContent = 'Pull down to sync all BLE batteries';
+          render(true);
+        }, 380);
+      }
+    }
+
+    // Round-Robin Background Poller
+    let muxCursor = 0;
+    setInterval(async () => {
+      if (bgPollBusy || isBulkRefreshing || bleRenameBusy || document.hidden) return;
+      const rig = activeRig();
+      const topo = getRigTopologyInfo(rig);
+
+      bgPollBusy = true;
+      try {
+        if (!topo.multiplex) {
+          const activeIndices = [];
+          for (let i = 0; i < topo.slots; i++) {
+            const sess = bleSessions[rig.id + '_' + i];
+            if (sess?.isNative ? sess.connected : (sess?.dev?.gatt?.connected && sess?.tx)) activeIndices.push(i);
+          }
+          if (!activeIndices.length) return;
+          for (const idx of activeIndices) {
+            if (isBulkRefreshing || bleRenameBusy) break;
+            await pollSingleSlot(rig, idx);
+            await sleep(160);
+          }
+          scheduleBgRender();
+        } else {
+          const pairedIndices = [];
+          for (let i = 0; i < topo.slots; i++) {
+            if (IS_NATIVE_APK ? rig.batteries[i]?.hwMac : bleSessions[rig.id + '_' + i]?.dev) pairedIndices.push(i);
+          }
+          if (!pairedIndices.length) return;
+          const pickIdx = pairedIndices[muxCursor % pairedIndices.length];
+          muxCursor++;
+          const sess = bleSessions[rig.id + '_' + pickIdx];
+          if (IS_NATIVE_APK && !isBulkRefreshing && !bleRenameBusy) {
+            const b = rig.batteries[pickIdx];
+            if (sess?.isNative && sess.connected) await pollSingleSlot(rig, pickIdx);
+            else if (b?.hwMac) await connectNativeMacToSlot(b.hwMac, b.origBleName, rig, pickIdx, true);
+          } else if (sess?.dev && !isBulkRefreshing && !bleRenameBusy) {
+            if (sess.dev.gatt.connected && sess.tx) await pollSingleSlot(rig, pickIdx);
+            else await connectDeviceToSlot(sess.dev, rig, pickIdx, true);
+          }
+          scheduleBgRender();
+        }
+      } finally {
+        bgPollBusy = false;
+      }
+    }, 2800);
+
+    setInterval(() => {
+      if (!isBulkRefreshing && !bleRenameBusy && !isUserInteracting() && activeRig().batteries.some(b => b.linked)) {
+        scheduleBgRender();
+      }
+    }, 5000);
+
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) {
+        syncWakeLock();
+        const rig = activeRig();
+        const hasAnySession = rig.batteries.some((b, i) => IS_NATIVE_APK ? Boolean(b.hwMac) : Boolean(bleSessions[rig.id + '_' + i]?.dev));
+        if (hasAnySession && !bleRenameBusy) refreshAllBleLinks('resume');
+      }
+    });
+
+    // =========================================================================
+    // BUTTON-SAFE PULL-DOWN-TO-SYNC GESTURE ENGINE (NEVER HIJACKS BUTTON TAPS!)
+    // =========================================================================
+    (function initPullToRefresh() {
+      let touchTracking = false;
+      let pullActive = false;
+      let anchorY = 0, anchorX = 0;
+      let pullDist = 0;
+      let hapticFired = false;
+      const THRESHOLD = 46;
+
+      const ptrBar = document.getElementById('ptrBar');
+      const ptrIcon = document.getElementById('ptrIcon');
+      const ptrText = document.getElementById('ptrText');
+
+      const getScrollTop = () => Math.max(
+        window.pageYOffset || 0,
+        document.documentElement?.scrollTop || 0,
+        document.body?.scrollTop || 0
+      );
+
+      window.addEventListener('touchstart', (e) => {
+        if (isBulkRefreshing || modalOpen || blackoutActive || e.touches.length !== 1) {
+          touchTracking = false;
+          return;
+        }
+        const tgt = e.target;
+        // CRITICAL FIX: Never intercept touches starting on buttons, nav tabs, inputs, or interactive controls!
+        if (tgt && tgt.closest && tgt.closest('button, nav, input, select, textarea, label, a, [onclick], .rig-bar, .seg-btn, .duty-pill, .scan-item, .chip, .modal-backdrop, .alarm-overlay')) {
+          touchTracking = false;
+          return;
+        }
+        if (getScrollTop() > 4) {
+          touchTracking = false;
+          return;
+        }
+        touchTracking = true;
+        pullActive = false;
+        pullDist = 0;
+        hapticFired = false;
+        anchorY = e.touches[0].clientY;
+        anchorX = e.touches[0].clientX;
+      }, { passive: true });
+
+      window.addEventListener('touchmove', (e) => {
+        if (!touchTracking || isBulkRefreshing || modalOpen || blackoutActive || e.touches.length !== 1) return;
+
+        const curY = e.touches[0].clientY;
+        const curX = e.touches[0].clientX;
+        const st = getScrollTop();
+
+        if (!pullActive) {
+          if (st > 4) {
+            touchTracking = false;
+            return;
+          }
+          const dyInit = curY - anchorY;
+          const dxInit = Math.abs(curX - anchorX);
+          if (dyInit < -8 || dxInit > 24) {
+            touchTracking = false;
+            return;
+          }
+          if (dyInit > 20 && dyInit > dxInit * 1.3) {
+            pullActive = true;
+            anchorY = curY - 12;
+          } else {
+            return;
+          }
+        }
+
+        const rawDy = curY - anchorY;
+        if (rawDy <= 0) {
+          pullDist = 0;
+          ptrBar.style.height = '0px';
+          ptrBar.style.borderBottomWidth = '0px';
+          ptrBar.classList.remove('armed');
+          return;
+        }
+
+        pullDist = Math.min(88, rawDy * 0.78);
+        ptrBar.classList.add('pulling');
+        ptrBar.style.height = Math.round(pullDist) + 'px';
+        ptrBar.style.borderBottomWidth = pullDist > 6 ? '1.5px' : '0px';
+
+        if (pullDist >= THRESHOLD) {
+          ptrBar.classList.add('armed');
+          ptrIcon.textContent = '✓';
+          ptrText.textContent = 'Release now to sync all BLE batteries!';
+          if (!hapticFired) {
+            hapticFired = true;
+            if (navigator.vibrate) { try { navigator.vibrate(25); } catch (_) {} }
+          }
+        } else {
+          ptrBar.classList.remove('armed');
+          ptrIcon.textContent = '↓';
+          ptrText.textContent = 'Pull down to sync all BLE batteries...';
+          hapticFired = false;
+        }
+
+        if (e.cancelable) e.preventDefault();
+      }, { passive: false });
+
+      const finishPull = () => {
+        if (!touchTracking && !pullActive) return;
+        touchTracking = false;
+        const shouldFire = pullActive && pullDist >= THRESHOLD;
+        pullActive = false;
+        ptrBar.classList.remove('pulling');
+        if (shouldFire) {
+          refreshAllBleLinks('swipe');
+        } else {
+          ptrBar.classList.remove('armed');
+          ptrBar.style.height = '0px';
+          ptrBar.style.borderBottomWidth = '0px';
+        }
+        pullDist = 0;
+      };
+
+      window.addEventListener('touchend', finishPull, { passive: true });
+      window.addEventListener('touchcancel', finishPull, { passive: true });
+    })();
+
+    async function pairNextBle(slotIdx, forcePicker = false) {
+      getUnlockedAudioCtx();
+      const rig = activeRig();
+      const slots = getRigTopologyInfo(rig).slots;
+      const unlinkedIdx = rig.batteries.slice(0, slots).findIndex(x => !x.linked);
+      const targetIdx = (typeof slotIdx === 'number') ? slotIdx : (unlinkedIdx >= 0 ? unlinkedIdx : 0);
+      const target = rig.batteries[targetIdx];
+      const key = rig.id + '_' + targetIdx;
+
+      if (IS_NATIVE_APK) {
+        const nSess = bleSessions[key];
+        if (!forcePicker && target.linked && nSess?.isNative && nSess.connected) {
+          showToast(`Polling ${target.name}...`, 1600);
+          await pollSingleSlot(rig, targetIdx);
+          render(true);
+          return;
+        }
+        if (!forcePicker && target.hwMac && target.hwMac.length === 17) {
+          showToast(`Reconnecting ${target.name} [${target.hwMac}]...`, 2400);
+          const ok = await connectNativeMacToSlot(target.hwMac, target.origBleName, rig, targetIdx, false);
+          if (!ok) showToast(`Could not reach ${target.hwMac}. Ensure battery is in range & UNLINKED in SmartBMS.`);
+          return;
+        }
+        openNativeBleScannerModal(targetIdx);
+        return;
+      }
+
+      if (!navigator.bluetooth) {
+        alert('Web Bluetooth requires Chrome on Android over HTTPS.');
+        return;
+      }
+
+      const existing = bleSessions[key];
+      if (!forcePicker && target.linked && existing?.dev?.gatt?.connected) {
+        showToast(`Polling ${target.name}...`, 1800);
+        await pollSingleSlot(rig, targetIdx);
+        render(true);
+        return;
+      }
+
+      if (!forcePicker) {
+        if (!existing?.dev) await tryHydratePermittedDevices(rig);
+        const sess = bleSessions[key];
+        if (sess?.dev) {
+          sess.manualUnlink = false;
+          showToast(`Reconnecting ${target.name} (${target.mac})...`, 2500);
+          const ok = await connectDeviceToSlot(sess.dev, rig, targetIdx, false);
+          if (ok) return;
+        }
+      }
+
+      try {
+        const dev = await navigator.bluetooth.requestDevice({
+          filters: [{ services: [0xff00] }],
+          optionalServices: [0xff00]
+        });
+        await connectDeviceToSlot(dev, rig, targetIdx, false);
+      } catch (err) {
+        target.connecting = false;
+        if (err && err.name !== 'NotFoundError') {
+          showToast(`Could not connect to ${target.name}. Ensure it is UNLINKED in your old SmartBMS app first!`);
+        }
+        render(true);
+      }
+    }
+
+    function unlinkSlot(slotIdx) {
+      const rig = activeRig();
+      const key = rig.id + '_' + slotIdx;
+      const target = rig.batteries[slotIdx];
+      if (bleSessions[key]) {
+        bleSessions[key].manualUnlink = true;
+        if (bleSessions[key].isNative) {
+          bleSessions[key].connected = false;
+          try { window.BestNativeBle.disconnectSlot(key); } catch (_) {}
+        } else {
+          try { if (bleSessions[key].dev?.gatt?.connected) bleSessions[key].dev.gatt.disconnect(); } catch (_) {}
+        }
+      }
+      target.linked = false;
+      target.connecting = false;
+      target.a = 0.0;
+      syncWakeLock();
+      render(true);
+    }
+
+    // =========================================================================
+    // UNIFIED BATTERY EDITOR + HARDWARE BLE RENAME + REMOTE 0xE1 MOSFET CONTROL
+    // =========================================================================
+    function editBat(i) {
+      const rig = activeRig();
+      const b = rig.batteries[i];
+      const key = rig.id + '_' + i;
+      const isLive = Boolean(b.linked && (bleSessions[key]?.isNative ? bleSessions[key]?.connected : (bleSessions[key]?.dev?.gatt?.connected && bleSessions[key]?.tx)));
+      const suggestedBle = ((b.bleHwRenamed && b.mac && b.mac !== 'UNASSIGNED') ? b.mac : b.name)
+        .replace(/[^\x20-\x7E]/g, '').slice(0, 15);
+
+      openModal(`
+        <div style="color:var(--gold);font-weight:900;font-size:15px;margin-bottom:10px;">
+          ✎ Configure Slot #${i + 1} &amp; BMS Controls
+        </div>
+
+        <label class="m-lbl">CARD DISPLAY TITLE (SHOWN ON BRIDGE &amp; CELLS)</label>
+        <input type="text" id="mdlBatName" value="${escHtml(b.name)}" maxlength="32" oninput="const cb=document.getElementById('mdlSyncBle');if(cb&&cb.checked){document.getElementById('mdlBleHwName').value=this.value.replace(/[^\\x20-\\x7E]/g,'').slice(0,15);}" />
+
+        <label class="m-lbl">BATTERY RATED CAPACITY (AH)</label>
+        <input type="number" id="mdlBatAh" value="${b.ratedAh || 100}" min="10" max="1000" step="5" />
+
+        <div style="border-top:1px solid var(--border);margin:10px 0;padding-top:10px;">
+          <div style="color:var(--gold);font-weight:800;font-size:12px;margin-bottom:4px;">
+            🔌 REMOTE BMS MOSFET SWITCH (JBD <span style="font-family:monospace;">0xE1</span>)
+          </div>
+          <div id="mdlMosStatus" style="font-size:11px;color:${isLive ? 'var(--green)' : 'var(--slate)'};margin-bottom:8px;">
+            ${isLive
+              ? `Live Status → ChgMos: ${b.chgMos ? 'ON' : 'OFF'} • DisMos: ${b.disMos ? 'ON' : 'OFF'}`
+              : 'Link battery over Bluetooth to toggle hardware Charge/Discharge MOSFETs.'}
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:4px;">
+            <button type="button" class="btn" style="padding:8px;" ${isLive ? '' : 'disabled'} onclick="setHardwareMosfetState(${i}, 0, 'Chg ON + Dis ON')">
+              ✓ BOTH MOS ON
+            </button>
+            <button type="button" class="btn-amber" style="padding:8px;" ${isLive ? '' : 'disabled'} onclick="setHardwareMosfetState(${i}, 2, 'Storage: Dis OFF / Chg ON')">
+              ⏸ DISCHARGE OFF
+            </button>
+            <button type="button" class="btn-subtle" style="padding:7px;" ${isLive ? '' : 'disabled'} onclick="setHardwareMosfetState(${i}, 1, 'Chg OFF / Dis ON')">
+              ⚡ CHARGE OFF
+            </button>
+            <button type="button" class="btn-danger" style="padding:7px;" ${isLive ? '' : 'disabled'} onclick="setHardwareMosfetState(${i}, 3, 'Emergency: Both MOS OFF')">
+              ⛔ LOCK BOTH OFF
+            </button>
+          </div>
+        </div>
+
+        <div style="border-top:1px solid var(--border);margin:10px 0;padding-top:10px;">
+          <div style="color:var(--gold);font-weight:800;font-size:12px;margin-bottom:4px;">
+            📡 HARDWARE BLUETOOTH MODULE NAME (JBD <span style="font-family:monospace;">FF AA 07</span>)
+          </div>
+          <label style="display:flex;align-items:center;gap:7px;font-size:11px;color:var(--white);margin-bottom:8px;cursor:pointer;">
+            <input type="checkbox" id="mdlSyncBle" checked style="width:16px;height:16px;accent-color:var(--gold);" />
+            <span>Keep Card Display Title &amp; Bluetooth Name synced together</span>
+          </label>
+
+          <label class="m-lbl">NEW HARDWARE BLUETOOTH NAME (1–15 ASCII CHARS)</label>
+          <input type="text" id="mdlBleHwName" value="${escHtml(suggestedBle)}" maxlength="15" placeholder="e.g. LifePo4 #1" oninput="const cb=document.getElementById('mdlSyncBle');if(cb&&cb.checked){document.getElementById('mdlBatName').value=this.value;}" />
+
+          <label class="m-lbl">OPTIONAL 6-DIGIT BLE PIN (LEAVE BLANK UNLESS PASSWORD-LOCKED)</label>
+          <input type="password" id="mdlBlePin" value="" maxlength="6" placeholder="Leave blank for standard Mehrpow / JBD" />
+
+          <div id="mdlBleWriteStatus" style="font-size:11px;color:${isLive ? 'var(--green)' : 'var(--amber)'};margin-bottom:8px;line-height:1.4;">
+            ${isLive
+              ? `● Connected live to ${escHtml(b.origBleName || b.mac)} — ready to flash BLE name.`
+              : `⚠ Tap LINK first to flash the battery's Bluetooth chip (or tap SAVE SLOT NAME below to rename in the app right now).`}
+          </div>
+
+          <div id="mdlHexLog" class="hex-log" style="display:none;"></div>
+
+          <button type="button" id="btnHwRename" class="btn-outline" style="width:100%;padding:9px;margin-bottom:6px;" ${isLive ? '' : 'disabled'} onclick="writeHardwareBleName(${i}, 'pure_ble')">
+            📡 FLASH BLUETOOTH MODULE NAME (PURE FF AA 07)
+          </button>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+            <button type="button" class="btn-subtle" style="padding:7px;" ${isLive ? '' : 'disabled'} onclick="writeHardwareBleName(${i}, 'eeprom_a1')">
+              BMS EEPROM (0xA1)
+            </button>
+            <button type="button" class="btn-subtle" style="padding:7px;" ${isLive ? '' : 'disabled'} onclick="writeHardwareBleName(${i}, 'at')">
+              UART AT+NAME
+            </button>
+          </div>
+        </div>
+
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
+          <button type="button" class="btn-subtle" onclick="closeModal()">CANCEL</button>
+          <button type="button" class="btn" onclick="saveBatModal(${i})">SAVE SLOT NAME</button>
+        </div>
+      `);
+    }
+
+    function saveBatModal(i) {
+      const b = activeRig().batteries[i];
+      const n = document.getElementById('mdlBatName')?.value?.trim();
+      const hw = document.getElementById('mdlBleHwName')?.value?.trim();
+      const syncBoth = document.getElementById('mdlSyncBle')?.checked;
+      const ah = parseFloat(document.getElementById('mdlBatAh')?.value);
+      if (n) b.name = n;
+      else if (hw) b.name = hw;
+      if (syncBoth && b.name && (!b.linked || b.bleHwRenamed)) {
+        b.mac = b.name.slice(0, 15);
+      }
+      if (!isNaN(ah) && ah >= 10) {
+        b.ratedAh = ah;
+        if (!b.linked) { b.nomAh = ah; b.remAh = +((b.soc / 100) * ah).toFixed(1); }
+      }
+      closeModal();
+      save();
+      showToast(`Saved slot "${b.name}".`);
+    }
+
+    async function writeHardwareBleName(slotIdx, mode = 'pure_ble') {
+      const rig = activeRig();
+      const b = rig.batteries[slotIdx];
+      const key = rig.id + '_' + slotIdx;
+      const sess = bleSessions[key];
+      const stEl = document.getElementById('mdlBleWriteStatus');
+      const logEl = document.getElementById('mdlHexLog');
+      const btnMain = document.getElementById('btnHwRename');
+      const rawName = (document.getElementById('mdlBleHwName')?.value || document.getElementById('mdlBatName')?.value || '').trim();
+      const userPin = (document.getElementById('mdlBlePin')?.value || '').trim();
+      const syncBoth = document.getElementById('mdlSyncBle')?.checked;
+
+      const appendLog = (line) => {
+        if (!logEl) return;
+        logEl.style.display = 'block';
+        logEl.textContent += line + '\n';
+        logEl.scrollTop = logEl.scrollHeight;
+      };
+
+      if (!sess || !(sess.isNative ? sess.connected : (sess.dev?.gatt?.connected && sess.tx))) {
+        if (stEl) { stEl.style.color = 'var(--red)'; stEl.textContent = 'Not connected over BLE. Tap LINK on the battery card first.'; }
+        return;
+      }
+
+      const { frame: bleNameFrame, clean } = buildBleModuleRenameFrame(rawName);
+      if (!clean.length) {
+        if (stEl) { stEl.style.color = 'var(--red)'; stEl.textContent = 'Enter 1 to 15 English letters/numbers.'; }
+        return;
+      }
+
+      if (syncBoth || /^Battery #\d+$/i.test(b.name || '')) {
+        b.name = rawName.slice(0, 32);
+        const nameBox = document.getElementById('mdlBatName');
+        if (nameBox) nameBox.value = b.name;
+      }
+      b.mac = clean;
+      b.bleHwRenamed = true;
+      save(true);
+
+      bleRenameBusy = true;
+      if (btnMain) btnMain.disabled = true;
+      if (logEl) { logEl.textContent = ''; logEl.style.display = 'block'; }
+      if (stEl) { stEl.style.color = 'var(--cyan)'; stEl.textContent = 'Quieting BLE UART bus...'; }
+
+      await waitForBleIdle(1000);
+      await sleep(500);
+
+      let bleOkAck = false;
+      let anyBleAck = false;
+      let eepromSaved = false;
+      let currentA1Frame = null;
+
+      sess.rawSniffer = (chunk) => {
+        appendLog('RX <- ' + bytesToHex(chunk));
+        for (let k = 0; k <= chunk.length - 4; k++) {
+          if (chunk[k] === 0xff && chunk[k + 1] === 0xaa && chunk[k + 2] === 0x07) {
+            anyBleAck = true;
+            if (chunk[k + 3] === 0x00) bleOkAck = true;
+          }
+        }
+      };
+      sess.frameSniffer = (ddFrame) => {
+        if (ddFrame[1] === 0xa1 && ddFrame[2] === 0x00) currentA1Frame = ddFrame;
+        if (ddFrame[1] === 0x01 && ddFrame[2] === 0x00) eepromSaved = true;
+      };
+
+      try {
+        if (mode === 'pure_ble') {
+          if (userPin.length === 6) {
+            const pinFrame = buildBlePinFrame(userPin);
+            appendLog('TX (PIN) -> ' + bytesToHex(pinFrame));
+            await writeJbdCommand(sess, pinFrame);
+            await sleep(450);
+          }
+
+          if (stEl) stEl.textContent = `Sending JBD BLE flash command "${clean}"...`;
+          appendLog('TX (FF AA 07) -> ' + bytesToHex(bleNameFrame));
+          await writeJbdCommand(sess, bleNameFrame);
+          await sleep(1200);
+
+          if (!anyBleAck) {
+            if (sess.isNative) {
+              appendLog('TX (Native WriteWithResp retry) -> ' + bytesToHex(bleNameFrame));
+              await writeJbdCommand(sess, bleNameFrame, true);
+              await sleep(900);
+            } else if (sess.tx?.properties?.write && typeof sess.tx.writeValueWithResponse === 'function') {
+              appendLog('TX (WriteWithResp retry) -> ' + bytesToHex(bleNameFrame));
+              try { await sess.tx.writeValueWithResponse(bleNameFrame); } catch (_) {}
+              await sleep(900);
+            }
+          }
+        } else if (mode === 'eeprom_a1') {
+          if (stEl) stEl.textContent = 'Writing BMS EEPROM Model Register (0xA1)...';
+          const openEeprom = new Uint8Array([0xdd, 0x5a, 0x00, 0x02, 0x56, 0x78, 0xff, 0x30, 0x77]);
+          sess.clearRxBuf();
+          appendLog('TX (Open EEPROM) -> ' + bytesToHex(openEeprom));
+          await writeJbdCommand(sess, openEeprom);
+          await sleep(380);
+
+          currentA1Frame = null;
+          appendLog('TX (Read 0xA1) -> ' + bytesToHex(buildJbdReadFrame(0xa1)));
+          await writeJbdCommand(sess, buildJbdReadFrame(0xa1));
+          await sleep(400);
+
+          const asciiBytes = new TextEncoder().encode(clean);
+          let writePayload = new Uint8Array(1 + asciiBytes.length);
+          writePayload[0] = asciiBytes.length;
+          writePayload.set(asciiBytes, 1);
+          if (currentA1Frame && currentA1Frame.length >= 6 && currentA1Frame[4] !== (currentA1Frame[3] - 1)) {
+            writePayload = asciiBytes;
+          }
+
+          const writeA1 = buildJbdWriteFrame(0xa1, writePayload);
+          appendLog('TX (Write 0xA1) -> ' + bytesToHex(writeA1));
+          await writeJbdCommand(sess, writeA1);
+          await sleep(400);
+
+          const saveEeprom = new Uint8Array([0xdd, 0x5a, 0x01, 0x02, 0x00, 0x00, 0xff, 0xfd, 0x77]);
+          appendLog('TX (Save EEPROM) -> ' + bytesToHex(saveEeprom));
+          await writeJbdCommand(sess, saveEeprom);
+          await sleep(600);
+        } else if (mode === 'at') {
+          const at1 = new TextEncoder().encode(`AT+NAME${clean}\r\n`);
+          appendLog('TX (AT+NAME) -> ' + bytesToHex(at1));
+          await writeJbdCommand(sess, at1);
+          await sleep(600);
+          const at2 = new TextEncoder().encode(`AT+NAME=${clean}\r\n`);
+          appendLog('TX (AT+NAME=) -> ' + bytesToHex(at2));
+          await writeJbdCommand(sess, at2);
+          await sleep(600);
+        }
+
+        if (stEl) stEl.textContent = 'Rebooting BLE advertising link...';
+        sess.rawSniffer = null;
+        sess.frameSniffer = null;
+        sess.manualUnlink = true;
+        if (sess.isNative) {
+          try { window.BestNativeBle.disconnectSlot(key); } catch (_) {}
+        } else {
+          try { if (sess.dev?.gatt?.connected) sess.dev.gatt.disconnect(); } catch (_) {}
+        }
+        await sleep(1800);
+
+        bleRenameBusy = false;
+        sess.manualUnlink = false;
+        if (sess.isNative && b.hwMac) {
+          await connectNativeMacToSlot(b.hwMac, b.origBleName || b.mac, rig, slotIdx, true);
+        } else if (sess.dev) {
+          await connectDeviceToSlot(sess.dev, rig, slotIdx, true);
+        }
+
+        if (stEl) {
+          if (bleOkAck || eepromSaved) {
+            stEl.style.color = 'var(--green)';
+            stEl.innerHTML = `✓ <strong>Hardware ACK Received (${bleOkAck ? 'FF AA 07 00 07 OK' : 'EEPROM 0xA1 Saved'})!</strong> Card title updated to <strong>${escHtml(b.name)}</strong>. Toggle phone Bluetooth OFF/ON once so Android clears its old scan cache.`;
+          } else {
+            stEl.style.color = 'var(--amber)';
+            stEl.innerHTML = `Card title updated to <strong>${escHtml(b.name)}</strong>, but this battery's BLE chip sent <strong>no FF AA 07 ACK</strong> (factory-locked BLE broadcast ROM). Your custom name <strong>${escHtml(b.name)}</strong> is saved permanently in BEST BMS.`;
+          }
+        }
+      } catch (err) {
+        if (stEl) { stEl.style.color = 'var(--red)'; stEl.textContent = 'BLE write error: ' + (err.message || err); }
+      } finally {
+        if (sess) { sess.rawSniffer = null; sess.frameSniffer = null; }
+        bleRenameBusy = false;
+        if (btnMain) btnMain.disabled = false;
+      }
+    }
+
+    // =========================================================================
+    // JSON PROFILE & HARDWARE MAC BACKUP / RESTORE
+    // =========================================================================
+    function exportProfilesJson() {
+      const payload = JSON.parse(JSON.stringify(state));
+      payload.exportedAt = new Date().toISOString();
+      payload.appVersion = '6.3';
+      payload.profiles.forEach(p => p.batteries.forEach(b => { b.linked = false; b.connecting = false; }));
+      const jsonStr = JSON.stringify(payload, null, 2);
+      const fname = `BEST_BMS_Backup_v6_3_${new Date().toISOString().slice(0, 10)}.json`;
+
+      if (IS_NATIVE_APK && typeof window.BestNativeBle.shareFile === 'function') {
+        try {
+          window.BestNativeBle.shareFile(fname, 'application/json', jsonStr);
+          return;
+        } catch (_) {}
+      }
+      const blob = new Blob([jsonStr], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = fname;
+      a.click();
+    }
+
+    function triggerImportBackupFile() {
+      const inp = document.getElementById('backupFileInput');
+      if (inp) {
+        inp.value = '';
+        inp.click();
+      } else {
+        openPasteBackupModal();
+      }
+    }
+
+    function handleBackupFileSelected(ev) {
+      const file = ev.target?.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        applyImportedBackupJson(String(reader.result || ''));
+      };
+      reader.readAsText(file);
+    }
+
+    function openPasteBackupModal() {
+      openModal(`
+        <div style="color:var(--gold);font-weight:900;font-size:15px;margin-bottom:8px;">📥 Restore Backup JSON</div>
+        <div style="font-size:11.5px;color:var(--slate);margin-bottom:8px;">Paste your exported BEST Battery Monitor JSON backup below to restore all rigs, battery names, loads, and bound MAC addresses:</div>
+        <textarea id="mdlBackupJsonText" rows="7" placeholder='{"profiles": [...]}' style="font-family:ui-monospace,monospace;font-size:11px;"></textarea>
+        <div style="display:flex;justify-content:flex-end;gap:8px;">
+          <button type="button" class="btn-subtle" onclick="closeModal()">CANCEL</button>
+          <button type="button" class="btn" onclick="applyImportedBackupJson(document.getElementById('mdlBackupJsonText').value)">RESTORE BACKUP</button>
+        </div>
+      `);
+    }
+
+    function applyImportedBackupJson(rawText) {
+      try {
+        const parsed = JSON.parse(rawText);
+        if (!parsed || !Array.isArray(parsed.profiles) || !parsed.profiles.length) {
+          showToast('Invalid backup JSON: missing profiles array.');
+          return;
+        }
+        if (IS_NATIVE_APK) {
+          try { window.BestNativeBle.disconnectAll(); } catch (_) {}
+        }
+        Object.keys(bleSessions).forEach(k => delete bleSessions[k]);
+        state = sanitizeLoadedState(parsed);
+        closeModal();
+        save();
+        showToast(`Restored ${state.profiles.length} rig profile(s)! Pull down to reconnect bound batteries.`);
+      } catch (e) {
+        showToast('Could not parse backup JSON: ' + (e.message || 'Invalid JSON'));
+      }
+    }
+
+    // Topology Configurator Actions
+    function setRigWiringMode(standalone) {
+      const rig = activeRig();
+      rig.isStandalone = Boolean(standalone);
+      ensureRigSlots(rig);
+      save();
+    }
+    function setRigSeries(s) {
+      const rig = activeRig();
+      rig.isStandalone = false;
+      rig.seriesCount = Math.min(4, Math.max(1, s));
+      ensureRigSlots(rig);
+      save();
+    }
+    function setRigParallel(p) {
+      const rig = activeRig();
+      rig.isStandalone = false;
+      rig.parallelCount = Math.min(4, Math.max(1, p));
+      ensureRigSlots(rig);
+      save();
+    }
+    function setRigWiringOrder(ord) {
+      const rig = activeRig();
+      rig.wiringOrder = ord === 'S_FIRST' ? 'S_FIRST' : 'P_FIRST';
+      save();
+    }
+    function setRigIndCount(n) {
+      const rig = activeRig();
+      rig.isStandalone = true;
+      rig.indCount = Math.min(8, Math.max(1, n));
+      ensureRigSlots(rig);
+      save();
+    }
+
+    // Reserve & Load Calculator Actions
+    function syncCalcToReserve(rig) {
+      const sum = calcBank(rig);
+      rig.reserveWh = sum.plan.computedReserveWh;
+      if (rig.useCalcAsStandby) rig.standbyWatts = Math.round(sum.plan.avgWatts);
+    }
+    function toggleLoadRow(idx) {
+      const rig = activeRig();
+      if (!rig.loads[idx]) return;
+      rig.loads[idx].on = !rig.loads[idx].on;
+      syncCalcToReserve(rig);
+      save();
+    }
+    function updateLoadField(idx, field, val) {
+      const rig = activeRig();
+      if (!rig.loads[idx]) return;
+      if (field === 'name') rig.loads[idx].name = String(val).trim() || 'Load';
+      if (field === 'watts') rig.loads[idx].watts = Math.max(0, parseFloat(val) || 0);
+      if (field === 'duty') rig.loads[idx].duty = Math.min(100, Math.max(5, parseInt(val, 10) || 100));
+      syncCalcToReserve(rig);
+      save();
+    }
+    function addLoadRow() {
+      const rig = activeRig();
+      rig.loads.push({ id: 'ld_' + Date.now(), name: 'New Appliance', watts: 35, duty: 100, on: true });
+      syncCalcToReserve(rig);
+      save();
+    }
+    function removeLoadRow(idx) {
+      const rig = activeRig();
+      rig.loads.splice(idx, 1);
+      syncCalcToReserve(rig);
+      save();
+    }
+    function setReserveHours(deltaOrVal, isExact = false) {
+      const rig = activeRig();
+      rig.reserveHours = isExact ? Math.max(1, Math.min(168, parseFloat(deltaOrVal) || 12)) : Math.max(1, Math.min(168, (rig.reserveHours || 12) + deltaOrVal));
+      syncCalcToReserve(rig);
+      save();
+    }
+    function setCushionPct(pct) {
+      const rig = activeRig();
+      rig.cushionPct = pct;
+      syncCalcToReserve(rig);
+      save();
+    }
+    function setManualReserveWh(val) {
+      const rig = activeRig();
+      rig.reserveWh = Math.max(0, Math.round(parseFloat(val) || 0));
+      save();
+    }
+    function setAlarmStyle(style) {
+      getUnlockedAudioCtx();
+      const rig = activeRig();
+      rig.alarmStyle = style;
+      rig.chimeEnabled = style !== 'silent';
+      save();
+      if (style !== 'silent') playSingleAlarmCycle(style);
+    }
+    function importLiveWattsToCalc() {
+      const rig = activeRig();
+      const sum = calcBank(rig);
+      if (sum.activeCount === 0 || sum.a >= -0.05) {
+        showToast('Link batteries under an active discharge load (>0.1A) to import live watts.');
+        return;
+      }
+      const liveW = Math.round(Math.abs(sum.w));
+      rig.loads = [{ id: 'ld_live', name: 'Measured Live Rig Draw', watts: liveW, duty: 100, on: true }];
+      syncCalcToReserve(rig);
+      save();
+      showToast(`Imported ${liveW}W live draw into Reserve Calculator (${rig.reserveWh} Wh for ${rig.reserveHours}h).`);
+    }
+    function importNightAuditToCalc() {
+      const rig = activeRig();
+      if (!rig.lastNightAudit || !(rig.lastNightAudit.avgWatts > 0)) {
+        showToast('Run a Night-Watch Snapshot or OLED Logger audit first.');
+        return;
+      }
+      const avgW = Math.round(rig.lastNightAudit.avgWatts);
+      rig.loads = [{ id: 'ld_night', name: '10PM–5AM Measured Avg Draw', watts: avgW, duty: 100, on: true }];
+      syncCalcToReserve(rig);
+      save();
+      showToast(`Imported ${avgW}W overnight average into Reserve Calculator!`);
+    }
+
+    // 10 PM - 5 AM Overnight Modes
+    function markNightStart() {
+      const rig = activeRig();
+      const sum = calcBank(rig);
+      if (sum.activeCount === 0) {
+        showToast('Link your batteries via Bluetooth first so Night-Watch can record exact starting Ah & Wh.');
+        return;
+      }
+      rig.nightSnap = {
+        ts: Date.now(), auto: false,
+        remAh: +sum.rem.toFixed(2), v: +sum.v.toFixed(2), wh: sum.whUsable, soc: sum.soc
+      };
+      save();
+      showToast(`Night Start bookmarked (${sum.rem.toFixed(1)} Ah / ${sum.whUsable} Wh). Lock your phone screen all night!`);
+    }
+
+    function computeMorningAudit() {
+      const rig = activeRig();
+      const sum = calcBank(rig);
+      if (!rig.nightSnap) {
+        showToast('Tap "Mark Night Start" in the evening first.');
+        return;
+      }
+      if (sum.activeCount === 0) {
+        showToast('Pull down to sync live battery data first, then tap Compute Morning Audit.');
+        return;
+      }
+      const elapsedHrs = (Date.now() - rig.nightSnap.ts) / 3600000;
+      if (elapsedHrs < 0.05) {
+        showToast('Wait at least a few minutes after Night Start before computing the audit.');
+        return;
+      }
+      const deltaAh = +(rig.nightSnap.remAh - sum.rem).toFixed(2);
+      const avgV = (rig.nightSnap.v + sum.v) / 2;
+      const whUsed = Math.max(0, Math.round(deltaAh * avgV));
+      const avgWatts = +(whUsed / elapsedHrs).toFixed(1);
+
+      rig.lastNightAudit = {
+        startTs: rig.nightSnap.ts, endTs: Date.now(),
+        elapsedHrs: +elapsedHrs.toFixed(2), deltaAh, whUsed,
+        avgWatts: deltaAh > 0 ? avgWatts : 0,
+        note: deltaAh <= 0 ? 'Net charge detected during window (solar/shore active).' : 'Screen-off BMS coulomb audit'
+      };
+      save();
+      showToast(deltaAh > 0
+        ? `Overnight Audit: ${whUsed} Wh used over ${elapsedHrs.toFixed(1)}h = ${avgWatts}W average pull!`
+        : `Bank gained ${Math.abs(deltaAh).toFixed(1)} Ah over ${elapsedHrs.toFixed(1)}h.`);
+    }
+
+    function updateBlackoutHud(sum) {
+      if (!blackoutActive) return;
+      const rig = activeRig();
+      const stats = document.getElementById('blackoutStats');
+      const sub = document.getElementById('blackoutSub');
+      if (stats) stats.textContent = `${sum.whUsable} Wh • ${Math.round(sum.w)} W • ${sum.soc}%`;
+      if (sub) sub.textContent = `${rig.nightLog.length} samples logged • Floor: ${rig.reserveWh} Wh`;
+    }
+
+    function updateReserveLiveDom(sum) {
+      if (currentTab !== 2) return;
+      const stEl = document.getElementById('resHeroLiveStatus');
+      const tmEl = document.getElementById('resHeroTimeFloor');
+      const etaEl = document.getElementById('resHeroEta');
+      if (stEl) {
+        const clears = sum.activeCount > 0 && sum.whUsable >= sum.reserveWh;
+        const spare = sum.whUsable - sum.reserveWh;
+        stEl.style.color = sum.activeCount === 0 ? 'var(--slate)' : (clears ? 'var(--green)' : 'var(--red)');
+        stEl.textContent = sum.activeCount === 0
+          ? 'LINK TO CHECK'
+          : (clears ? `✓ +${spare} Wh ABOVE FLOOR` : `🚨 ${Math.abs(spare)} Wh BELOW FLOOR`);
+      }
+      if (tmEl) tmEl.textContent = sum.activeCount > 0 ? formatHMS(sum.estToReserveHrs) : '--:--:--';
+      if (etaEl) etaEl.textContent = (sum.activeCount > 0 && sum.estToReserveHrs) ? formatClockETA(sum.estToReserveHrs) : '';
+    }
+
+    function startBlackoutLogger() {
+      getUnlockedAudioCtx();
+      const rig = activeRig();
+      const sum = calcBank(rig);
+      if (sum.activeCount === 0) {
+        showToast('Link your batteries first, plug your phone into a charger, then start OLED Blackout Logger.');
+        return;
+      }
+      blackoutActive = true;
+      document.getElementById('blackoutOverlay').classList.add('open');
+      syncWakeLock();
+
+      const recordSample = () => {
+        const sNow = calcBank(rig);
+        if (sNow.activeCount > 0) {
+          rig.nightLog.push({
+            ts: Date.now(), v: +sNow.v.toFixed(2), a: +sNow.a.toFixed(2),
+            w: Math.round(sNow.w), wh: sNow.whUsable, soc: sNow.soc
+          });
+          if (rig.nightLog.length > 720) rig.nightLog.shift();
+          save(true);
+        }
+        updateBlackoutHud(sNow);
+        const box = document.getElementById('blackoutBox');
+        if (box) {
+          const dy = Math.round((Math.random() - 0.5) * 60);
+          const dx = Math.round((Math.random() - 0.5) * 24);
+          box.style.transform = `translate(${dx}px, ${dy}px)`;
+        }
+      };
+
+      recordSample();
+      clearInterval(blackoutLoggerTimer);
+      blackoutLoggerTimer = setInterval(recordSample, 60000);
+    }
+
+    function stopBlackoutLogger() {
+      blackoutActive = false;
+      clearInterval(blackoutLoggerTimer);
+      blackoutLoggerTimer = null;
+      document.getElementById('blackoutOverlay').classList.remove('open');
+      syncWakeLock();
+
+      const rig = activeRig();
+      if (rig.nightLog.length >= 2) {
+        const first = rig.nightLog[0], last = rig.nightLog[rig.nightLog.length - 1];
+        const hrs = Math.max(0.02, (last.ts - first.ts) / 3600000);
+        const disSamples = rig.nightLog.filter(pt => pt.w < 0).map(pt => Math.abs(pt.w));
+        const avgDisW = disSamples.length
+          ? +(disSamples.reduce((a, b) => a + b, 0) / disSamples.length).toFixed(1)
+          : +(Math.max(0, first.wh - last.wh) / hrs).toFixed(1);
+        rig.lastNightAudit = {
+          startTs: first.ts, endTs: last.ts, elapsedHrs: +hrs.toFixed(2),
+          deltaAh: +((first.wh - last.wh) / Math.max(12, last.v)).toFixed(2),
+          whUsed: Math.max(0, first.wh - last.wh), avgWatts: avgDisW,
+          note: `OLED Minute Logger (${rig.nightLog.length} samples)`
+        };
+      }
+      save();
+    }
+
+    function handleBlackoutTap() {
+      const now = Date.now();
+      if (now - lastBlackoutTap < 420) stopBlackoutLogger();
+      lastBlackoutTap = now;
+    }
+
+    function renderNightLogSvg(log) {
+      if (!log || log.length < 2) return '';
+      const W = 340, H = 110, pad = 18;
+      const watts = log.map(p => Math.abs(Math.min(0, p.w)));
+      const maxW = Math.max(50, ...watts);
+      const pts = log.map((p, idx) => {
+        const x = pad + (idx / (log.length - 1)) * (W - pad * 2);
+        const y = (H - pad) - (Math.abs(Math.min(0, p.w)) / maxW) * (H - pad * 2);
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      }).join(' ');
+      const t0 = new Date(log[0].ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      const t1 = new Date(log[log.length - 1].ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      return `
+        <div style="margin-top:10px;background:var(--abyss);border:1px solid var(--border);border-radius:10px;padding:8px;">
+          <div class="row-between" style="font-size:10px;color:var(--slate);margin-bottom:4px;">
+            <span>OVERNIGHT DISCHARGE WATTAGE CURVE (PEAK ${Math.round(maxW)}W)</span>
+            <span>${log.length} pts</span>
+          </div>
+          <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:96px;display:block;">
+            <line x1="${pad}" y1="${H - pad}" x2="${W - pad}" y2="${H - pad}" stroke="#23497D" stroke-width="1" />
+            <polyline fill="none" stroke="#F4C430" stroke-width="2" points="${pts}" />
+          </svg>
+          <div class="row-between" style="font-size:10px;color:var(--slate);">
+            <span>${t0}</span>
+            <span>${t1}</span>
+          </div>
+        </div>
+      `;
+    }
+
+    async function forceAppUpdate() {
+      if (IS_NATIVE_APK) {
+        location.reload();
+        return;
+      }
+      try {
+        if ('serviceWorker' in navigator) {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          for (const r of regs) await r.unregister();
+        }
+        if ('caches' in window) {
+          const keys = await caches.keys();
+          for (const k of keys) await caches.delete(k);
+        }
+      } catch (_) {}
+      location.href = location.pathname + '?v=' + Date.now();
+    }
+
+    function exportCsv() {
+      const rig = activeRig();
+      const sum = calcBank(rig);
+      const ts = new Date().toISOString();
+      let csv = 'Timestamp,Rig,Topology,Bank_SOC_Avg,Stage_Floor_SOC,Bank_V,Bank_A,Bank_W,Usable_Wh,Rated_Wh,Reserve_Wh,Est_Charge_HMS,Est_Empty_HMS,Slot,Name,BLE_ID,HW_MAC,Linked,SOC,Volts,Amps,Cell1,Cell2,Cell3,Cell4,Delta_mV,Temps_F,Cycles,ChgMos,DisMos\n';
+      sum.b.forEach((b, i) => {
+        const d = Math.round((Math.max(...b.cells) - Math.min(...b.cells)) * 1000);
+        const tStr = (Array.isArray(b.tempsF) && b.tempsF.length ? b.tempsF.join('/') : String(b.tempF));
+        csv += `${ts},"${rig.name}",${sum.topo.code},${sum.soc},${sum.seriesFloorSoc},${sum.v.toFixed(2)},${sum.a.toFixed(2)},${Math.round(sum.w)},${sum.whUsable},${sum.ratedWh},${sum.reserveWh},${formatHMS(sum.estChargeHrs)},${formatHMS(sum.estEmptyHrs)},${i + 1},"${b.name}","${b.mac}","${b.hwMac || ''}",${b.linked},${b.soc},${b.v.toFixed(2)},${b.a.toFixed(2)},${b.cells.join(',')},${d},"${tStr}",${b.cycles},${b.chgMos},${b.disMos}\n`;
+      });
+      const fname = `${rig.name.replace(/\s+/g, '_')}_BMS_Log_v6_3.csv`;
+      if (IS_NATIVE_APK) {
+        try { window.BestNativeBle.shareCsv(fname, csv); return; } catch (_) {}
+      }
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = fname;
+      a.click();
+    }
+
+    function render(force = false) {
+      if (!force && (isUserInteracting() || currentTab === 2 || currentTab === 4)) {
+        if (!force && currentTab === 2) {
+          updateReserveLiveDom(calcBank(activeRig()));
+        }
+        return;
+      }
+
+      const rig = activeRig();
+      const sum = calcBank(rig);
+      const topo = sum.topo;
+
+      document.getElementById('hdrRigName').textContent = `${rig.name} (${topo.code})`;
+      document.getElementById('rigBar').innerHTML = state.profiles.map(p => {
+        const pTopo = getRigTopologyInfo(p);
+        return `<div class="chip ${p.id === rig.id ? 'active' : ''}" onclick="state.activeId='${p.id}';save();">${escHtml(p.name)} (${pTopo.code})</div>`;
+      }).join('') + `<div class="chip" style="border-color:var(--gold);color:var(--gold);" onclick="openAddRigModal()">+ NEW RIG</div>`;
+
+      const m = document.getElementById('appMain');
+
+      const stateLabel = sum.activeCount === 0
+        ? 'AWAITING BLE LINK'
+        : (sum.a > 0.05 ? 'CHARGING' : (sum.a < -0.05 ? 'DISCHARGING' : 'STANDBY (0.0A)'));
+      const stateColor = sum.activeCount === 0
+        ? 'var(--slate)'
+        : (sum.a > 0.05 ? 'var(--green)' : (sum.a < -0.05 ? 'var(--amber)' : 'var(--cyan)'));
+
+      if (currentTab === 0) {
+        const chgActive = sum.a > 0.05;
+        const disActive = sum.a < -0.05;
+        const topAdv = sum.advisories[0];
+        const resPct = sum.ratedWh > 0 ? Math.min(98, Math.max(0, (sum.reserveWh / sum.ratedWh) * 100)) : 0;
+        const anyUnbound = IS_NATIVE_APK && sum.b.some(x => !x.hwMac || x.hwMac.length < 17);
+
+        m.innerHTML = `
+          <div class="hero">
+            <div class="row-between">
+              <div>
+                <div style="color:var(--gold);font-size:11px;font-weight:800;letter-spacing:0.6px;">
+                  ${escHtml(rig.name.toUpperCase())} • ${topo.code} (${topo.nomVolts}V NOM) • ${sum.activeCount}/${sum.slots} ${topo.multiplex ? 'ACTIVE' : 'LINKED'}
+                </div>
+                <div class="soc-big">${sum.activeCount > 0 ? sum.soc + '% SOC' : '--% SOC'}</div>
+                <div class="soc-sub">
+                  ${sum.activeCount > 0
+                    ? `Avg SOC: ${sum.avgSocExact.toFixed(1)}%${topo.S > 1 ? ` • Cutoff Stage Floor: ${sum.seriesFloorSoc}%` : ''} • ${topo.multiplex ? 'Mux Polling' : 'Live Auto-Sync'}`
+                    : 'Bind your batteries once — then pull down anytime to sync all!'}
+                </div>
+              </div>
+              <div style="text-align:right;">
+                <div style="color:${stateColor};font-weight:900;font-size:13px;">${stateLabel}</div>
+                <div style="font-size:12px;margin-top:2px;font-weight:700;">${sum.activeCount > 0 ? sum.whUsable + ' Wh Usable' : sum.ratedWh + ' Wh Rated'}</div>
+                ${sum.reserveWh > 0 ? `<div style="font-size:10px;color:${sum.activeCount > 0 && sum.whUsable <= sum.reserveWh ? 'var(--red)' : 'var(--gold)'};cursor:pointer;" onclick="setTab(2)">Floor: ${sum.reserveWh} Wh ${rig.alertsEnabled ? '🚨' : ''}</div>` : ''}
+              </div>
+            </div>
+
+            ${IS_NATIVE_APK && (anyUnbound || sum.activeCount < sum.slots) ? `
+              <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="btn-outline" style="flex:1;padding:7px 10px;" onclick="openBatchBleScannerModal()">
+                  📡 BATCH LINK ALL (${sum.b.filter(x => x.hwMac && x.hwMac.length === 17).length}/${sum.slots} Bound)
+                </button>
+              </div>
+            ` : ''}
+
+            <div class="progress" title="Red marker indicates your ${sum.reserveWh} Wh Reserve Threshold">
+              <div class="progress-bar" style="width:${sum.activeCount > 0 ? sum.soc : 0}%"></div>
+              ${resPct > 0 ? `<div class="reserve-tick" style="left:${resPct}%"></div>` : ''}
+            </div>
+
+            <div class="time-grid">
+              <div class="time-box ${chgActive ? 'active-chg' : ''}">
+                <div class="time-lbl">
+                  <span>⚡ EST. CHARGE TIME</span>
+                  ${chgActive ? '<span style="color:var(--green);">LIVE</span>' : ''}
+                </div>
+                <div class="time-val" style="color:${chgActive ? 'var(--green)' : 'var(--white)'};">
+                  ${sum.activeCount > 0 ? formatHMS(sum.estChargeHrs) : '--:--:--'}
+                </div>
+                <div class="time-note">
+                  ${sum.activeCount === 0
+                    ? 'Tap LINK on cards below'
+                    : (chgActive
+                        ? `${(sum.nom - sum.rem).toFixed(1)} Ah to full • ${formatClockETA(sum.estChargeHrs)}`
+                        : (sum.soc >= 100 ? 'Bank at 100% Full' : 'Not currently charging'))}
+                </div>
+              </div>
+
+              <div class="time-box ${disActive ? 'active-dis' : ''}">
+                <div class="time-lbl">
+                  <span>⏳ EST. EMPTY TIME</span>
+                  ${disActive ? '<span style="color:var(--amber);">LIVE</span>' : (sum.emptyUsingStandbyRef ? `<span style="color:var(--cyan);">@${Math.round(sum.effectiveStandbyW)}W REF</span>` : '')}
+                </div>
+                <div class="time-val" style="color:${disActive ? 'var(--amber)' : 'var(--white)'};">
+                  ${sum.activeCount > 0 ? formatHMS(sum.estEmptyHrs) : '--:--:--'}
+                </div>
+                <div class="time-note">
+                  ${sum.activeCount === 0
+                    ? 'Tap LINK on cards below'
+                    : ((disActive || sum.emptyUsingStandbyRef)
+                        ? `To ${sum.reserveWh}Wh Reserve: <strong>${formatHMS(sum.estToReserveHrs)}</strong>`
+                        : (chgActive ? 'Charging active' : '0.0A (set load in Reserve tab)'))}
+                </div>
+              </div>
+            </div>
+
+            <div class="metrics">
+              <div><div class="m-lbl">${rig.isStandalone ? 'AVG VOLTS' : 'BANK VOLTS'}</div><div class="m-val">${sum.activeCount > 0 ? sum.v.toFixed(2) + 'V' : '--.--V'}</div></div>
+              <div><div class="m-lbl">NET AMPS</div><div class="m-val">${sum.activeCount > 0 ? (sum.a >= 0 ? '+' : '') + sum.a.toFixed(2) + 'A' : '0.00A'}</div></div>
+              <div><div class="m-lbl">NET WATTS</div><div class="m-val">${sum.activeCount > 0 ? Math.round(sum.w) + 'W' : '0W'}</div></div>
+              <div><div class="m-lbl">${rig.isStandalone ? 'TOTAL AH' : 'USABLE AH'}</div><div class="m-val">${sum.activeCount > 0 ? sum.rem.toFixed(1) + '/' + Math.round(sum.nom) : '--/' + Math.round(sum.nom)}</div></div>
+            </div>
+          </div>
+
+          ${topAdv ? `
+            <div class="alert-banner ${topAdv.level === 'crit' ? 'alert-crit' : (topAdv.level === 'warn' ? 'alert-warn' : 'alert-ok')}">
+              <div style="font-weight:800;color:${topAdv.level === 'crit' ? 'var(--red)' : (topAdv.level === 'warn' ? 'var(--amber)' : 'var(--green)')};">
+                ${topAdv.level === 'ok' ? '✓ ' : '⚠ '}${escHtml(topAdv.title)}
+              </div>
+              <div style="color:var(--white);font-size:11px;">${escHtml(topAdv.detail)}</div>
+            </div>
+          ` : ''}
+
+          ${sum.b.map((b, i) => {
+            const key = rig.id + '_' + i;
+            const hasDev = Boolean(IS_NATIVE_APK ? b.hwMac : bleSessions[key]?.dev);
+            const hasData = b.linked || (topo.multiplex && b.rxCount > 0);
+            const cMax = Math.max(...b.cells), cMin = Math.min(...b.cells);
+            const delta = Math.round((cMax - cMin) * 1000);
+            const dotCol = b.connecting ? 'var(--cyan)' : (b.linked ? 'var(--green)' : (hasDev ? 'var(--amber)' : 'var(--red)'));
+            const stageLbl = slotStageLabel(topo, i);
+            const cardCls = b.connecting ? 'connecting' : (b.linked ? 'linked' : (hasDev ? 'remembered' : ''));
+            const multiTemps = Array.isArray(b.tempsF) && b.tempsF.length > 1
+              ? `MOS ${b.tempsF[0]}°F • Cell ${b.tempsF.slice(1).join('/')}°F`
+              : `${b.tempF}°F`;
+
+            let actionBtns = '';
+            if (b.connecting) {
+              actionBtns = `<button type="button" class="btn-outline" disabled>LINKING...</button>`;
+            } else if (b.linked) {
+              actionBtns = `
+                <button type="button" class="btn-outline" onclick="pairNextBle(${i}, false)" title="Poll fresh telemetry now">↻ POLL</button>
+                <button type="button" class="btn-subtle" onclick="pairNextBle(${i}, true)" title="Re-scan / Pick different BLE battery">⇄</button>
+                <button type="button" class="btn-subtle" onclick="unlinkSlot(${i})" title="Unlink battery">✕</button>
+              `;
+            } else if (hasDev) {
+              actionBtns = `
+                <button type="button" class="btn-amber" onclick="pairNextBle(${i}, false)">RECONNECT</button>
+                <button type="button" class="btn-subtle" onclick="pairNextBle(${i}, true)" title="Re-scan / Pick different BLE battery">⇄</button>
+              `;
+            } else {
+              actionBtns = `<button type="button" class="btn-outline" onclick="pairNextBle(${i}, true)">LINK</button>`;
+            }
+
+            return `<div class="card ${cardCls}">
+              <div class="row-between">
+                <div style="min-width:0;">
+                  <div style="font-weight:800;font-size:15px;display:flex;align-items:center;gap:4px;">
+                    <span class="dot ${b.linked ? 'live' : ''}" style="background:${dotCol}"></span>
+                    <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(b.name)}</span>
+                    <button type="button" class="btn-subtle" style="padding:2px 6px;color:var(--gold);border-color:rgba(244,196,48,0.4);" onclick="editBat(${i})" title="Configure Name, MOSFETs & BMS">✎</button>
+                  </div>
+                  <div style="font-size:11px;color:var(--slate);font-family:ui-monospace,monospace;margin-top:2px;">
+                    ${stageLbl} • ${escHtml(b.mac)} • ${perBatteryTimeLabel(b, sum, hasDev)}
+                  </div>
+                </div>
+                <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
+                  <span style="color:${hasData ? 'var(--gold)' : 'var(--slate)'};font-weight:900;font-size:20px;margin-right:3px;">
+                    ${hasData ? b.soc + '%' : '--%'}
+                  </span>
+                  ${actionBtns}
+                </div>
+              </div>
+              <div class="metrics-5">
+                <div><div class="m-lbl">VOLTS</div><div class="m-val">${hasData ? b.v.toFixed(2) + 'V' : '--'}</div></div>
+                <div><div class="m-lbl">AMPS</div><div class="m-val">${hasData ? (b.a >= 0 ? '+' : '') + b.a.toFixed(2) + 'A' : '--'}</div></div>
+                <div><div class="m-lbl">WATTS</div><div class="m-val">${hasData ? Math.round(b.v * b.a) + 'W' : '--'}</div></div>
+                <div><div class="m-lbl">CELL Δ</div><div class="m-val" style="color:${!hasData ? 'var(--slate)' : (delta > 40 ? 'var(--red)' : (delta > 20 ? 'var(--amber)' : 'var(--green)'))};">${hasData ? delta + 'mV' : '--'}</div></div>
+                <div><div class="m-lbl">TEMP</div><div class="m-val">${hasData ? b.tempF + '°F' : '--'}</div></div>
+              </div>
+              ${hasData ? `
+                <div class="bat-meta-bar">
+                  <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
+                    <span class="mos-pill" onclick="editBat(${i})" style="cursor:pointer;">ChgMos <span class="${b.chgMos ? 'mos-on' : 'mos-off'}">${b.chgMos ? 'ON' : 'OFF'}</span></span>
+                    <span class="mos-pill" onclick="editBat(${i})" style="cursor:pointer;">DisMos <span class="${b.disMos ? 'mos-on' : 'mos-off'}">${b.disMos ? 'ON' : 'OFF'}</span></span>
+                    <span class="mos-pill">Bal <span style="color:${b.balMask ? 'var(--gold)' : 'var(--slate)'};">${b.balMask ? 'ON' : 'OFF'}</span></span>
+                    <span style="font-size:10px;color:var(--slate);">${multiTemps}</span>
+                  </div>
+                  <div style="font-family:ui-monospace,monospace;font-size:10px;">
+                    ${sum.effRem(b).toFixed(1)}/${Math.round(sum.effNom(b))}Ah • Cyc: ${b.cycles} • #${b.rxCount}
+                  </div>
+                </div>
+              ` : ''}
+            </div>`;
+          }).join('')}
+        `;
+      } else if (currentTab === 1) {
+        m.innerHTML = sum.b.map((b, i) => {
+          const hasData = b.linked || (topo.multiplex && b.rxCount > 0);
+          const cMax = Math.max(...b.cells), cMin = Math.min(...b.cells);
+          const cAvg = b.cells.reduce((s, x) => s + x, 0) / b.cells.length;
+          const delta = Math.round((cMax - cMin) * 1000);
+          const probeText = Array.isArray(b.tempsF) && b.tempsF.length > 1
+            ? `MOS ${b.tempsF[0]}°F / Cell ${b.tempsF.slice(1).join('/')}°F`
+            : `${b.tempF}°F`;
+          return `<div class="card ${hasData ? 'linked' : ''}">
+            <div class="row-between">
+              <div style="font-weight:800;">#${i + 1} ${escHtml(b.name)} ${hasData ? `<span style="color:var(--green);font-size:11px;">(${formatAgo(b.lastSeen)})</span>` : '<span style="color:var(--slate);font-size:11px;">(Offline)</span>'}</div>
+              <div style="color:var(--gold);font-family:ui-monospace,monospace;font-size:11px;">
+                Hi ${cMax.toFixed(3)}V • Lo ${cMin.toFixed(3)}V • Δ ${delta}mV
+              </div>
+            </div>
+            <div style="font-size:11px;color:var(--slate);margin-top:3px;font-family:ui-monospace,monospace;">
+              AveVol: ${cAvg.toFixed(3)}V • Pack: ${b.v.toFixed(2)}V • Probes: ${hasData ? probeText : '--'} • Cycles: ${b.cycles}
+            </div>
+            <div class="cells-grid">
+              ${b.cells.map((c, idx) => `
+                <div class="cell-box">
+                  <div class="m-lbl">CELL ${idx + 1} ${(b.balMask & (1 << idx)) ? '⚖' : ''}</div>
+                  <div style="font-weight:800;margin-top:3px;font-size:13px;">${hasData ? c.toFixed(3) + 'V' : '--.---V'}</div>
+                </div>
+              `).join('')}
+            </div>
+          </div>`;
+        }).join('');
+      } else if (currentTab === 2) {
+        const perm = IS_NATIVE_APK ? 'granted' : (('Notification' in window) ? Notification.permission : 'unsupported');
+        const clearsWindow = sum.activeCount > 0 && sum.whUsable >= sum.reserveWh;
+        const spareWh = sum.whUsable - sum.reserveWh;
+        const curStyle = !rig.chimeEnabled ? 'silent' : (rig.alarmStyle || 'alarm_clock');
+
+        m.innerHTML = `
+          <div class="hero">
+            <div class="row-between">
+              <div>
+                <div style="color:var(--gold);font-size:11px;font-weight:800;">ACTIVE WH RESERVE THRESHOLD</div>
+                <div style="font-size:28px;font-weight:900;margin-top:2px;">${sum.reserveWh} Wh</div>
+                <div style="font-size:11px;color:var(--slate);margin-top:2px;">
+                  ${sum.plan.avgWatts}W avg draw × ${rig.reserveHours}h = ${sum.plan.loadWh} Wh${rig.cushionPct ? ` (+${sum.plan.cushionWh} Wh ${rig.cushionPct}% BMS cushion)` : ''}
+                </div>
+              </div>
+              <div style="text-align:right;">
+                <div id="resHeroLiveStatus" style="font-size:12px;font-weight:900;color:${sum.activeCount === 0 ? 'var(--slate)' : (clearsWindow ? 'var(--green)' : 'var(--red)')};">
+                  ${sum.activeCount === 0 ? 'LINK TO CHECK' : (clearsWindow ? `✓ +${spareWh} Wh ABOVE FLOOR` : `🚨 ${Math.abs(spareWh)} Wh BELOW FLOOR`)}
+                </div>
+                <div style="font-size:12px;margin-top:4px;font-family:monospace;">
+                  Time to Floor: <strong id="resHeroTimeFloor">${sum.activeCount > 0 ? formatHMS(sum.estToReserveHrs) : '--:--:--'}</strong>
+                </div>
+                <div id="resHeroEta" style="font-size:10px;color:var(--gold);margin-top:2px;">
+                  ${sum.activeCount > 0 && sum.estToReserveHrs ? formatClockETA(sum.estToReserveHrs) : ''}
+                </div>
+              </div>
+            </div>
+
+            <div style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(35,73,125,0.6);">
+              <label class="m-lbl">DIRE ALARM SOUND &amp; HARDWARE ALARM STREAM (WORKS SCREEN-OFF)</label>
+              <div class="seg-grid-3" style="margin-bottom:10px;">
+                <div class="seg-btn ${curStyle === 'alarm_clock' ? 'sel' : ''}" onclick="setAlarmStyle('alarm_clock')">
+                  <strong>⏰ Alarm Clock</strong>
+                  <span>Piercing 2.4kHz</span>
+                </div>
+                <div class="seg-btn ${curStyle === 'klaxon' ? 'sel' : ''}" onclick="setAlarmStyle('klaxon')">
+                  <strong>🚨 Naval Klaxon</strong>
+                  <span>General Quarters</span>
+                </div>
+                <div class="seg-btn ${curStyle === 'silent' ? 'sel' : ''}" onclick="setAlarmStyle('silent')">
+                  <strong>🔇 Silent / Vib</strong>
+                  <span>Banner Only</span>
+                </div>
+              </div>
+
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                ${rig.alertsEnabled && perm === 'granted'
+                  ? `<button type="button" class="btn" onclick="activeRig().alertsEnabled=false;save();">🔔 PUSH &amp; ALARM ARMED</button>`
+                  : `<button type="button" class="btn-outline" onclick="enablePushAlerts()">🔕 ARM LOW-WH ALARM</button>`}
+                <button type="button" class="btn-danger" onclick="testDireAlarmAndNotification()">🚨 TEST DIRE ALARM</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="row-between" style="margin-bottom:8px;">
+              <div>
+                <div style="color:var(--gold);font-weight:800;font-size:13px;">1. RIG BASELINE WATTAGE CALCULATOR</div>
+                <div style="font-size:11px;color:var(--slate);">Toggle appliances &amp; duty cycle to size your Wh reserve</div>
+              </div>
+              <button type="button" class="btn-outline" onclick="addLoadRow()">+ ADD LOAD</button>
+            </div>
+
+            ${rig.loads.map((ld, idx) => {
+              const effW = Math.round((Number(ld.watts) || 0) * ((Number(ld.duty) || 100) / 100));
+              return `
+                <div class="load-row ${ld.on ? '' : 'off'}">
+                  <div class="row-between" style="margin-bottom:6px;">
+                    <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;">
+                      <input type="checkbox" ${ld.on ? 'checked' : ''} onchange="toggleLoadRow(${idx})" style="width:18px;height:18px;accent-color:var(--gold);" />
+                      <input type="text" value="${escHtml(ld.name)}" onchange="updateLoadField(${idx}, 'name', this.value)" style="margin:0;padding:5px 8px;font-weight:700;" />
+                    </div>
+                    <div style="display:flex;align-items:center;gap:6px;">
+                      <input type="number" value="${ld.watts}" min="1" max="5000" onchange="updateLoadField(${idx}, 'watts', this.value)" style="width:70px;margin:0;padding:5px 6px;text-align:right;font-family:monospace;" />
+                      <span style="font-size:11px;color:var(--slate);">W</span>
+                      ${rig.loads.length > 1 ? `<button type="button" class="btn-subtle" onclick="removeLoadRow(${idx})" title="Remove">✕</button>` : ''}
+                    </div>
+                  </div>
+                  <div class="row-between" style="font-size:11px;color:var(--slate);">
+                    <span>Duty Cycle: <strong style="color:var(--white);">${ld.duty}%</strong> → <strong>${effW}W avg</strong> (${effW * rig.reserveHours} Wh / ${rig.reserveHours}h)</span>
+                  </div>
+                  <div class="duty-pills">
+                    ${[35, 50, 65, 100].map(d => `
+                      <span class="duty-pill ${Number(ld.duty) === d ? 'sel' : ''}" onclick="updateLoadField(${idx}, 'duty', ${d})">
+                        ${d === 100 ? '100% Continuous' : d + '% Duty'}
+                      </span>
+                    `).join('')}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 12px;">
+              <button type="button" class="btn-outline" onclick="importLiveWattsToCalc()">⚡ USE LIVE BLE WATTS</button>
+              ${rig.lastNightAudit?.avgWatts > 0 ? `<button type="button" class="btn-outline" onclick="importNightAuditToCalc()">🌙 USE NIGHT AVG (${rig.lastNightAudit.avgWatts}W)</button>` : ''}
+            </div>
+
+            <label class="m-lbl">HOURS NEEDED UNTIL NEXT CHARGE (SOLAR / GEN / ALTERNATOR)</label>
+            <div style="display:flex;align-items:center;gap:8px;margin:6px 0 12px;">
+              <button type="button" class="btn-outline" onclick="setReserveHours(-1)">− 1h</button>
+              <input type="number" value="${rig.reserveHours}" min="1" max="168" onchange="setReserveHours(this.value, true)" style="margin:0;text-align:center;font-weight:900;font-size:15px;" />
+              <button type="button" class="btn-outline" onclick="setReserveHours(1)">+ 1h</button>
+              ${[8, 12, 24].map(h => `<button type="button" class="btn-subtle" style="${rig.reserveHours === h ? 'border-color:var(--gold);color:var(--gold);' : ''}" onclick="setReserveHours(${h}, true)">${h}h</button>`).join('')}
+            </div>
+
+            <label class="m-lbl">OPTIONAL BMS LOW-SOC CUSHION ON TOP OF APPLIANCE RESERVE</label>
+            <div class="seg-grid-4">
+              ${[0, 10, 15, 20].map(pct => `
+                <div class="seg-btn ${rig.cushionPct === pct ? 'sel' : ''}" onclick="setCushionPct(${pct})">
+                  <strong>+${pct}%</strong>
+                  <span>+${Math.round(sum.ratedWh * pct / 100)} Wh</span>
+                </div>
+              `).join('')}
+            </div>
+
+            <label class="m-lbl">CUSTOM WH ALERT THRESHOLD OVERRIDE (AUTO-UPDATES WITH CALCULATOR)</label>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <input type="number" value="${rig.reserveWh}" min="0" max="100000" step="10" onchange="setManualReserveWh(this.value)" style="margin:0;font-weight:800;font-family:monospace;" />
+              <button type="button" class="btn" onclick="syncCalcToReserve(activeRig());save();showToast('Synced threshold to ' + activeRig().reserveWh + ' Wh');">CALC (${sum.plan.computedReserveWh} Wh)</button>
+            </div>
+
+            <div style="margin-top:10px;display:flex;align-items:center;gap:8px;font-size:12px;color:var(--slate);">
+              <input type="checkbox" ${rig.useCalcAsStandby ? 'checked' : ''} onchange="activeRig().useCalcAsStandby=this.checked;syncCalcToReserve(activeRig());save();" style="width:17px;height:17px;accent-color:var(--gold);" />
+              <span>Use calculated <strong>${sum.plan.avgWatts}W</strong> for Empty Time estimate when BMS shunt reads 0.0A</span>
+            </div>
+          </div>
+
+          <div class="card">
+            <div style="color:var(--gold);font-weight:800;font-size:13px;margin-bottom:4px;">
+              2. OVERNIGHT WATTAGE TRACKER (10:00 PM – 5:00 AM)
+            </div>
+            <div style="font-size:11px;color:var(--slate);line-height:1.45;margin-bottom:10px;">
+              Measure real overnight RV draw &amp; keep your Low-Wh Alarm active while sleeping:
+            </div>
+
+            ${IS_NATIVE_APK ? `
+              <div style="background:rgba(16,185,129,0.1);border:1.5px solid ${rig.bgServiceEnabled ? 'var(--green)' : 'var(--gold)'};border-radius:10px;padding:10px;margin-bottom:10px;">
+                <div class="row-between" style="margin-bottom:4px;">
+                  <div style="font-weight:900;font-size:12.5px;color:var(--gold);">
+                    🛡 Native APK Screen-Off Overnight Watch
+                  </div>
+                  <button type="button" class="${rig.bgServiceEnabled ? 'btn' : 'btn-outline'}" onclick="toggleNativeBgService(${!rig.bgServiceEnabled})">
+                    ${rig.bgServiceEnabled ? '● ACTIVE (SCREEN-OFF OK)' : 'ENABLE SCREEN-OFF WATCH'}
+                  </button>
+                </div>
+                <div style="font-size:11px;color:var(--white);line-height:1.4;">
+                  Runs an Android Foreground BLE Service + <span style="font-family:monospace;">USAGE_ALARM</span> hardware siren so you can <strong>lock your phone screen all night</strong> while logging 60-second pull!
+                </div>
+              </div>
+            ` : ''}
+
+            <div style="background:var(--abyss);border:1px solid var(--border);border-radius:10px;padding:10px;margin-bottom:10px;">
+              <div style="font-weight:800;font-size:12px;color:var(--white);margin-bottom:4px;">
+                Mode A: Screen-Off Night-Watch ΔAh Audit (Zero Phone Drain)
+              </div>
+              <div style="font-size:11px;color:var(--slate);margin-bottom:8px;">
+                Bookmark your bank at bedtime, sleep with phone off, and pull down to sync at 5 AM to compute exact Wh used from the BMS hardware coulomb counter.
+              </div>
+              ${rig.nightSnap ? `
+                <div style="font-size:11px;color:var(--gold);font-family:monospace;margin-bottom:8px;">
+                  Start Bookmark: ${new Date(rig.nightSnap.ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} • ${rig.nightSnap.remAh} Ah (${rig.nightSnap.wh} Wh @ ${rig.nightSnap.v}V) ${rig.nightSnap.auto ? '[Auto]' : ''}
+                </div>
+              ` : ''}
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="btn-outline" onclick="markNightStart()">🌙 MARK NIGHT START</button>
+                <button type="button" class="btn" onclick="computeMorningAudit()">☀ COMPUTE MORNING AUDIT</button>
+              </div>
+            </div>
+
+            <div style="background:var(--abyss);border:1px solid var(--border);border-radius:10px;padding:10px;">
+              <div style="font-weight:800;font-size:12px;color:var(--white);margin-bottom:4px;">
+                Mode B: Plugged-In OLED Blackout Minute Logger
+              </div>
+              <div style="font-size:11px;color:var(--slate);margin-bottom:8px;">
+                Turns AMOLED screen pure <span style="font-family:monospace;">#000000</span> black while polling every 60s to graph compressor cycles.
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="btn-outline" onclick="startBlackoutLogger()">🖤 START OLED BLACKOUT LOGGER</button>
+                ${rig.nightLog.length ? `<button type="button" class="btn-subtle" onclick="if(confirm('Clear overnight chart log?')){activeRig().nightLog=[];save();}">CLEAR LOG (${rig.nightLog.length}m)</button>` : ''}
+              </div>
+              ${renderNightLogSvg(rig.nightLog)}
+            </div>
+
+            ${rig.lastNightAudit ? `
+              <div class="alert-banner alert-ok" style="margin-top:10px;">
+                <div style="font-weight:800;color:var(--gold);">
+                  Last Overnight Result: ${rig.lastNightAudit.avgWatts} W Average Pull (${rig.lastNightAudit.whUsed} Wh over ${rig.lastNightAudit.elapsedHrs}h)
+                </div>
+                <div style="font-size:11px;color:var(--white);">
+                  Window: ${new Date(rig.lastNightAudit.startTs).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} → ${new Date(rig.lastNightAudit.endTs).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} (${rig.lastNightAudit.deltaAh} Ah) • ${escHtml(rig.lastNightAudit.note || '')}
+                </div>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      } else if (currentTab === 3) {
+        m.innerHTML = `
+          <div class="card">
+            <div class="row-between" style="margin-bottom:10px;">
+              <div style="color:var(--gold);font-weight:800;">BANK TOPOLOGY DIAGNOSTICS (${topo.code} • ${topo.nomVolts}V)</div>
+              <button type="button" class="btn" onclick="exportCsv()">EXPORT CSV</button>
+            </div>
+            <div style="font-size:13px;display:flex;flex-direction:column;gap:7px;">
+              <div><strong>Battery Average SOC:</strong> ${sum.avgSocExact.toFixed(1)}% (Headline: ${sum.soc}%)</div>
+              ${topo.S > 1 ? `<div><strong>Bottleneck Series Stage Floor SOC:</strong> ${sum.seriesFloorSoc}%</div>` : ''}
+              ${topo.S > 1 ? `<div><strong>Series Stage Voltage Drift:</strong> ${sum.seriesDriftV.toFixed(3)} V <span style="color:var(--slate);">(Target &lt; 0.150 V)</span></div>` : ''}
+              ${topo.P > 1 && !rig.isStandalone ? `<div><strong>Parallel Current Split Diff:</strong> ${sum.parallelSkewA.toFixed(2)} A</div>` : ''}
+              <div><strong>Usable Energy / Rated Capacity:</strong> ${sum.whUsable} Wh / ${sum.ratedWh} Wh</div>
+              <div><strong>Configured Reserve Floor:</strong> ${sum.reserveWh} Wh (+${sum.whAboveReserve} Wh margin)</div>
+              <div><strong>Estimated Charge Time:</strong> ${formatHMS(sum.estChargeHrs)}</div>
+              <div><strong>Estimated Empty / To Reserve:</strong> ${formatHMS(sum.estEmptyHrs)} / ${formatHMS(sum.estToReserveHrs)}</div>
+            </div>
+          </div>
+          ${(sum.advisories.length ? sum.advisories : [{ level: 'warn', title: 'No Batteries Linked Yet', detail: 'Tap LINK or BATCH LINK ALL on the Bridge tab to run live diagnostics.' }]).map(adv => `
+            <div class="alert-banner ${adv.level === 'crit' ? 'alert-crit' : (adv.level === 'warn' ? 'alert-warn' : 'alert-ok')}">
+              <div style="font-weight:800;color:${adv.level === 'crit' ? 'var(--red)' : (adv.level === 'warn' ? 'var(--amber)' : 'var(--green)')};">${escHtml(adv.title)}</div>
+              <div style="font-size:12px;">${escHtml(adv.detail)}</div>
+            </div>
+          `).join('')}
+        `;
+      } else {
+        const maxContAmps = rig.isStandalone ? 100 : (topo.P * 100);
+        const maxContKw = ((topo.S * 12.8 * maxContAmps) / 1000).toFixed(2);
+
+        m.innerHTML = `
+          <div class="card">
+            <div class="row-between" style="margin-bottom:10px;flex-wrap:wrap;">
+              <div style="color:var(--gold);font-weight:800;font-size:13px;">1. RIG PROFILES (${state.profiles.length})</div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="btn" onclick="openAddRigModal()">+ NEW RIG</button>
+                <button type="button" class="btn-outline" onclick="openRigRenameModal()">✎ RENAME</button>
+                <button type="button" class="btn-danger" onclick="openDeleteRigModal('${rig.id}')">🗑 DELETE</button>
+              </div>
+            </div>
+
+            ${state.profiles.map(p => {
+              const pT = getRigTopologyInfo(p);
+              const sel = p.id === rig.id;
+              return `
+                <div class="row-between" style="padding:9px 10px;margin-bottom:6px;border-radius:10px;background:${sel ? 'var(--bulkhead)' : 'var(--abyss)'};border:1.5px solid ${sel ? 'var(--gold)' : 'var(--border)'};cursor:pointer;" onclick="state.activeId='${p.id}';save();">
+                  <div>
+                    <div style="font-weight:800;font-size:13px;color:${sel ? 'var(--gold)' : 'var(--white)'};">${escHtml(p.name)} ${sel ? '• ACTIVE' : ''}</div>
+                    <div style="font-size:11px;color:var(--slate);">${pT.label} • Reserve: ${p.reserveWh || 0} Wh</div>
+                  </div>
+                  <button type="button" class="btn-danger" style="padding:4px 8px;font-size:10px;" onclick="event.stopPropagation();openDeleteRigModal('${p.id}')">🗑</button>
+                </div>
+              `;
+            }).join('')}
+          </div>
+
+          <div class="card">
+            <div style="color:var(--gold);font-weight:800;font-size:13px;margin-bottom:4px;">
+              2. BATTERY CONFIGURATION BUILDER (${topo.code})
+            </div>
+            <div style="font-size:11px;color:var(--slate);margin-bottom:8px;">
+              Enforced to 12.8V LiFePO4 BMS safety tolerances (Max 4S / 51.2V Nom, Max 4P).
+            </div>
+
+            <label class="m-lbl">SYSTEM MODE</label>
+            <div class="seg-grid-2">
+              <div class="seg-btn ${!rig.isStandalone ? 'sel' : ''}" onclick="setRigWiringMode(false)">
+                <strong>Wired Battery Bank</strong>
+                <span>Series / Parallel (12V–48V)</span>
+              </div>
+              <div class="seg-btn ${rig.isStandalone ? 'sel' : ''}" onclick="setRigWiringMode(true)">
+                <strong>Standalone Packs</strong>
+                <span>Independent 12.8V Batteries</span>
+              </div>
+            </div>
+
+            ${!rig.isStandalone ? `
+              <label class="m-lbl">SERIES STRING VOLTAGE (MAX 4S — 80V BMS MOSFET CEILING)</label>
+              <div class="seg-grid-4">
+                ${[
+                  { s: 1, v: '12V', sub: '12.8V Nom' },
+                  { s: 2, v: '24V', sub: '25.6V Nom' },
+                  { s: 3, v: '36V', sub: '38.4V Nom' },
+                  { s: 4, v: '48V', sub: '51.2V Nom' }
+                ].map(o => `
+                  <div class="seg-btn ${rig.seriesCount === o.s ? 'sel' : ''}" onclick="setRigSeries(${o.s})">
+                    <strong>${o.s}S · ${o.v}</strong>
+                    <span>${o.sub}</span>
+                  </div>
+                `).join('')}
+              </div>
+
+              <label class="m-lbl">PARALLEL CAPACITY BRANCHES (MAX 4P — IMPEDANCE &amp; FAULT LIMIT)</label>
+              <div class="seg-grid-4">
+                ${[1, 2, 3, 4].map(p => `
+                  <div class="seg-btn ${rig.parallelCount === p ? 'sel' : ''}" onclick="setRigParallel(${p})">
+                    <strong>${p}P</strong>
+                    <span>${p * (rig.batteries[0]?.ratedAh || 100)}Ah Bank</span>
+                  </div>
+                `).join('')}
+              </div>
+
+              ${rig.seriesCount > 1 && rig.parallelCount > 1 ? `
+                <label class="m-lbl">MULTI-STAGE WIRING ORDER</label>
+                <div class="seg-grid-2">
+                  <div class="seg-btn ${rig.wiringOrder !== 'S_FIRST' ? 'sel' : ''}" onclick="setRigWiringOrder('P_FIRST')">
+                    <strong>${rig.parallelCount}P${rig.seriesCount}S (Parallel-First)</strong>
+                    <span>Recommended — self-balances stages</span>
+                  </div>
+                  <div class="seg-btn ${rig.wiringOrder === 'S_FIRST' ? 'sel' : ''}" onclick="setRigWiringOrder('S_FIRST')">
+                    <strong>${rig.seriesCount}S${rig.parallelCount}P (Series-First)</strong>
+                    <span>${rig.parallelCount} separate ${rig.seriesCount * 12}V strings</span>
+                  </div>
+                </div>
+              ` : ''}
+            ` : `
+              <label class="m-lbl">NUMBER OF INDEPENDENT 12.8V BATTERIES TO MONITOR</label>
+              <div class="seg-grid-4">
+                ${[1, 2, 3, 4, 5, 6, 7, 8].map(n => `
+                  <div class="seg-btn ${rig.indCount === n ? 'sel' : ''}" onclick="setRigIndCount(${n})">
+                    <strong>${n} Pack${n > 1 ? 's' : ''}</strong>
+                    <span>12.8V Ind</span>
+                  </div>
+                `).join('')}
+              </div>
+            `}
+
+            <div class="alert-banner ${topo.multiplex ? 'alert-warn' : 'alert-ok'}" style="margin-top:4px;">
+              <div style="font-weight:800;color:var(--gold);">
+                Active Spec: ${topo.code} • ${topo.slots} Batter${topo.slots > 1 ? 'ies' : 'y'} • ${sum.ratedWh} Wh (${Math.round(sum.nom)}Ah @ ${topo.nomVolts}V) • Up to ${maxContKw} kW Cont.
+              </div>
+              <div style="font-size:11px;color:var(--white);line-height:1.4;">
+                ${topo.S > 1 ? `• Series Safety: Pre-charge all ${topo.slots} packs within 0.10V before assembly; weakest series stage governs cutoff.<br>` : ''}
+                ${topo.P > 1 && !rig.isStandalone ? `• Parallel Safety: Wire diagonal take-offs or equal-length cables to a common busbar.<br>` : ''}
+                ${topo.multiplex ? `• Smart BLE Multiplex Active (${topo.slots} slots): Cycles live polling across ${topo.slots} batteries.` : `• Simultaneous Live BLE Mode (${topo.slots} slots): All ${topo.slots} batteries stream concurrently.`}
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="row-between" style="margin-bottom:8px;flex-wrap:wrap;">
+              <div style="color:var(--gold);font-weight:800;font-size:13px;">
+                3. BATTERY SLOTS, MOSFETS &amp; BLE BINDING (${topo.slots} ACTIVE)
+              </div>
+              ${IS_NATIVE_APK ? `<button type="button" class="btn-outline" onclick="openBatchBleScannerModal()">📡 BATCH LINK WIZARD</button>` : ''}
+            </div>
+            ${sum.b.map((b, i) => `
+              <div class="row-between" style="padding:9px 0;border-bottom:1px solid rgba(35,73,125,0.4);">
+                <div style="min-width:0;">
+                  <div style="font-weight:700;font-size:13px;">Slot #${i + 1}: ${escHtml(b.name)}</div>
+                  <div style="font-size:11px;color:var(--slate);font-family:ui-monospace,monospace;">
+                    ${slotStageLabel(topo, i)} • ${b.hwMac ? escHtml(b.hwMac) : escHtml(b.mac)} • ${b.ratedAh || 100}Ah
+                  </div>
+                </div>
+                <button type="button" class="btn-outline" onclick="editBat(${i})">✎ CONFIG / BMS</button>
+              </div>
+            `).join('')}
+
+            <div style="margin-top:12px;padding:10px;border-radius:10px;background:var(--abyss);border:1px solid var(--border);font-size:11.5px;line-height:1.45;">
+              <div style="color:var(--gold);font-weight:800;margin-bottom:4px;">
+                ${IS_NATIVE_APK ? '🛡 NATIVE ANDROID BLE ENGINE (v6.3 CLEAN BUILD)' : '🔒 WEB BLUETOOTH ENGINE'}
+              </div>
+              ${(() => {
+                if (IS_NATIVE_APK) {
+                  const boundCnt = sum.b.filter(x => x.hwMac && x.hwMac.length === 17).length;
+                  return `
+                    <div style="color:var(--green);font-weight:700;margin-bottom:4px;">
+                      ✓ Native Android APK v6.3 Active — System-Bar Inset Safe &amp; Thread-Safe BLE
+                    </div>
+                    <div style="color:var(--white);">
+                      • Bound Hardware MACs on ${escHtml(rig.name)}: <strong>${boundCnt} / ${topo.slots}</strong><br>
+                      • Package: <span style="font-family:monospace;">com.bestllc.batterymonitor</span> (Build 63)
+                    </div>
+                  `;
+                }
+                const sup = getBlePersistenceSupport();
+                return `
+                  <div style="color:var(--slate);">
+                    • Persistent Permissions: <strong>${sup.hasGetDevices ? 'ENABLED' : 'SESSION ONLY'}</strong> • Saved Vault: <strong>${sup.count}</strong>
+                  </div>
+                `;
+              })()}
+            </div>
+
+            <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border);">
+              <div style="color:var(--gold);font-weight:800;font-size:12px;margin-bottom:8px;">
+                4. PROFILE &amp; MAC ADDRESS BACKUP / RESTORE
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="btn" onclick="exportProfilesJson()">📤 EXPORT BACKUP JSON</button>
+                <button type="button" class="btn-outline" onclick="triggerImportBackupFile()">📥 IMPORT FILE</button>
+                <button type="button" class="btn-subtle" onclick="openPasteBackupModal()">📋 PASTE JSON</button>
+              </div>
+            </div>
+
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+              <button type="button" class="btn-outline" onclick="forceAppUpdate()">↻ RELOAD UI (v6.3)</button>
+              <button type="button" class="btn-danger" onclick="factoryResetAll()">FACTORY RESET ALL</button>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    if (IS_NATIVE_APK) {
+      render(true);
+      setTimeout(() => {
+        const rig = activeRig();
+        const slots = getRigTopologyInfo(rig).slots;
+        if (rig.batteries.slice(0, slots).some(b => b.hwMac && b.hwMac.length === 17)) {
+          refreshAllBleLinks('auto_launch');
+        }
+      }, 750);
+    } else {
+      tryHydratePermittedDevices(activeRig()).then(n => { if (n > 0) render(true); });
+      render(true);
+    }
+  </script>
+</body>
+</html>

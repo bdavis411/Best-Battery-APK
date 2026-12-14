@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.BestBatteryMonitor" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:statusBarColor">#061326</item>
+        <item name="android:navigationBarColor">#061326</item>
+        <item name="android:windowBackground">#061326</item>
+        <item name="colorPrimary">#0A2240</item>
+        <item name="colorPrimaryDark">#061326</item>
+        <item name="colorAccent">#F4C430</item>
+    </style>
+</resources>
